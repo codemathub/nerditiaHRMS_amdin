@@ -1,0 +1,270 @@
+import React, { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
+import api from '../api/client'
+import LocationBadge from './common/LocationBadge'
+
+async function captureCoords() {
+  if (!navigator.geolocation) return {}
+  try {
+    const pos = await new Promise((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 5000,
+        maximumAge: 0,
+      })
+    )
+    return {
+      latitude: Number(pos.coords.latitude.toFixed(6)),
+      longitude: Number(pos.coords.longitude.toFixed(6)),
+    }
+  } catch {
+    return {}
+  }
+}
+
+export default function AttendanceBar({ onUpdated }) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [remainingSec, setRemainingSec] = useState(0)
+  const [elapsedSec, setElapsedSec] = useState(0)
+
+  const fetchToday = async () => {
+    try {
+      const res = await api.get('/attendance/today')
+      setData(res.data)
+      setRemainingSec(res.data.break_remaining_seconds || 0)
+      const att = res.data.attendance
+      if (att?.in_time && !att?.out_time) {
+        const diff = Math.max(0, Math.floor((Date.now() - new Date(att.in_time).getTime()) / 1000))
+        setElapsedSec(diff)
+      } else {
+        setElapsedSec(0)
+      }
+    } catch {
+      toast.error('Failed to load today attendance')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchToday()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchToday()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setRemainingSec((s) => (s > 0 ? s - 1 : 0))
+      if (data?.attendance?.in_time && !data?.attendance?.out_time) {
+        setElapsedSec((e) => e + 1)
+      }
+    }, 1000)
+    return () => clearInterval(t)
+  }, [data?.attendance?.in_time, data?.attendance?.out_time])
+
+  const doAction = async (fn, successMsg) => {
+    setBusy(true)
+    try {
+      await fn()
+      toast.success(successMsg)
+      await fetchToday()
+      if (onUpdated) onUpdated()
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Action failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleMarkIn = () => {
+    doAction(async () => {
+      const coords = await captureCoords()
+      await api.post('/attendance/mark-in', coords)
+    }, 'Marked IN successfully!')
+  }
+
+  const handleMarkOut = () => {
+    if (!window.confirm('Are you sure you want to Mark OUT for today?')) return
+    doAction(async () => {
+      const coords = await captureCoords()
+      await api.post('/attendance/mark-out', coords)
+    }, 'Marked OUT successfully!')
+  }
+
+  const handleMarkAbsent = () => {
+    if (!window.confirm('Are you sure you want to mark yourself Absent today?')) return
+    doAction(() => api.post('/attendance/mark-absent'), 'Marked Absent')
+  }
+
+  if (loading) {
+    return (
+      <div className="card radius-12 p-24 mb-24">
+        <div className="d-flex align-items-center gap-2 text-secondary-light">
+          <span className="spinner-border spinner-border-sm"></span>
+          <span>Loading today&apos;s attendance...</span>
+        </div>
+      </div>
+    )
+  }
+
+  const att = data?.attendance
+  const isMarkedIn = Boolean(att?.in_time)
+  const isMarkedOut = Boolean(att?.out_time)
+  const isAbsent = Boolean(att?.is_absent)
+  const isPaidLeave = Boolean(att?.is_paid_leave)
+  const breaksUnlocked = data?.breaks_unlocked
+  const otUnlocked = data?.ot_unlocked
+
+  const fmtTimer = (sec) => {
+    const m = Math.floor(sec / 60)
+    const s = sec % 60
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
+
+  const fmtElapsed = (sec) => {
+    const h = Math.floor(sec / 3600)
+    const m = Math.floor((sec % 3600) / 60)
+    const s = sec % 60
+    return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`
+  }
+
+  return (
+    <div className="card radius-12 mb-24 border">
+      <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-16 px-24">
+        <div className="d-flex align-items-center gap-2">
+          <iconify-icon icon="solar:clock-circle-bold-duotone" className="text-primary-600 text-2xl"></iconify-icon>
+          <h6 className="mb-0 fw-semibold">Today&apos;s Attendance</h6>
+        </div>
+
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          {remainingSec > 0 && (
+            <span className="badge bg-warning-focus text-warning-main px-12 py-6 radius-8 fw-semibold">
+              Break Active: {fmtTimer(remainingSec)}
+            </span>
+          )}
+          {isPaidLeave && <span className="badge bg-info-focus text-info-main px-12 py-6">Paid Leave</span>}
+          {isAbsent && <span className="badge bg-danger-focus text-danger-main px-12 py-6">Marked Absent</span>}
+          {isMarkedIn && !isMarkedOut && (
+            <>
+              <span className="badge bg-success-focus text-success-main px-12 py-6">
+                IN: {new Date(att.in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+              <span className="badge bg-primary-light text-primary-600 px-12 py-6 fw-semibold">
+                Shift: {fmtElapsed(elapsedSec)}
+              </span>
+            </>
+          )}
+          {isMarkedOut && (
+            <span className="badge bg-primary-light text-primary-600 px-12 py-6">
+              OUT: {new Date(att.out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} | Worked: {att.worked_hours}h
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="card-body p-24">
+        <div className="d-flex flex-wrap gap-3 align-items-center">
+          {!isMarkedIn && !isAbsent && !isPaidLeave && (
+            <>
+              <button className="btn btn-success-600 d-inline-flex align-items-center gap-2 px-20 py-10 radius-8" disabled={busy} onClick={handleMarkIn}>
+                <iconify-icon icon="solar:login-3-outline" className="text-lg"></iconify-icon>
+                <span>{busy ? 'Marking IN...' : 'Mark IN'}</span>
+              </button>
+              <button
+                className="btn btn-outline-danger d-inline-flex align-items-center gap-2 px-16 py-10 radius-8"
+                disabled={busy}
+                onClick={handleMarkAbsent}
+              >
+                <iconify-icon icon="solar:close-circle-outline" className="text-lg"></iconify-icon>
+                <span>Mark Absent</span>
+              </button>
+            </>
+          )}
+
+          {isMarkedIn && !isMarkedOut && (
+            <>
+              <button
+                className="btn btn-danger-600 d-inline-flex align-items-center gap-2 px-20 py-10 radius-8"
+                disabled={busy}
+                onClick={handleMarkOut}
+              >
+                <iconify-icon icon="solar:logout-3-outline" className="text-lg"></iconify-icon>
+                <span>Mark OUT</span>
+              </button>
+
+              <button
+                className="btn btn-warning-600 radius-8"
+                disabled={busy || !breaksUnlocked || (att?.lunch_minutes || 0) > 0}
+                onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'lunch' }), 'Lunch Break Started (30m)')}
+                title={!breaksUnlocked ? 'Breaks unlock at 1:45 PM' : ''}
+              >
+                {(att?.lunch_minutes || 0) > 0 ? 'Lunch Used ✓' : 'Lunch Break (30m)'}
+              </button>
+              <button
+                className="btn btn-info-600 radius-8"
+                disabled={busy || !breaksUnlocked || (att?.power1_minutes || 0) > 0}
+                onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power1' }), 'Power Break 1 Started (15m)')}
+              >
+                {(att?.power1_minutes || 0) > 0 ? 'Power 1 Used ✓' : 'Power Break 1 (15m)'}
+              </button>
+              <button
+                className="btn btn-info-600 radius-8"
+                disabled={busy || !breaksUnlocked || (att?.power2_minutes || 0) > 0}
+                onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power2' }), 'Power Break 2 Started (15m)')}
+              >
+                {(att?.power2_minutes || 0) > 0 ? 'Power 2 Used ✓' : 'Power Break 2 (15m)'}
+              </button>
+            </>
+          )}
+
+          {isMarkedIn && !att?.ot_in && (
+            <button
+              className="btn btn-primary-600 radius-8"
+              disabled={busy || !otUnlocked}
+              onClick={() => doAction(() => api.post('/attendance/ot-in'), 'OT Started!')}
+              title={!otUnlocked && data?.ot_unlock_at ? `Unlocks at ${new Date(data.ot_unlock_at).toLocaleTimeString()}` : ''}
+            >
+              OT IN {!otUnlocked && data?.ot_unlock_at ? `(Unlocks ${new Date(data.ot_unlock_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}
+            </button>
+          )}
+
+          {att?.ot_in && !att?.ot_out && (
+            <button
+              className="btn btn-dark radius-8"
+              disabled={busy}
+              onClick={() => doAction(() => api.post('/attendance/ot-out'), 'OT Ended!')}
+            >
+              OT OUT
+            </button>
+          )}
+
+          {att?.ot_out && (
+            <span className="badge bg-success-focus text-success-main px-12 py-8">
+              OT Completed: {att.total_ot_hours} hrs
+            </span>
+          )}
+        </div>
+
+        {(att?.in_location || att?.out_location) && (
+          <div className="d-flex flex-wrap gap-4 mt-16 pt-16 border-top">
+            <div>
+              <span className="text-xs text-secondary-light d-block mb-4">Punch IN Location</span>
+              <LocationBadge location={att?.in_location} />
+            </div>
+            {att?.out_time && (
+              <div>
+                <span className="text-xs text-secondary-light d-block mb-4">Punch OUT Location</span>
+                <LocationBadge location={att?.out_location} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
