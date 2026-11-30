@@ -9,7 +9,7 @@ export default function MainLayout() {
 
   return (
     <div className={sidebarCollapsed ? 'sidebar-collapsed' : ''}>
-      <Sidebar isOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <Sidebar isOpen={mobileOpen} onClose={() => setMobileOpen(false)} isCollapsed={sidebarCollapsed} />
       <main className={`dashboard-main ${sidebarCollapsed ? 'active' : ''}`}>
         <Navbar
           onToggleSidebar={() => setSidebarCollapsed((c) => !c)}

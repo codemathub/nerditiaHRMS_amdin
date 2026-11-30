@@ -197,28 +197,42 @@ export default function AttendanceBar({ onUpdated }) {
                 <span>Mark OUT</span>
               </button>
 
-              <button
-                className="btn btn-warning-600 radius-8"
-                disabled={busy || !breaksUnlocked || (att?.lunch_minutes || 0) > 0}
-                onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'lunch' }), 'Lunch Break Started (30m)')}
-                title={!breaksUnlocked ? 'Breaks unlock at 1:45 PM' : ''}
-              >
-                {(att?.lunch_minutes || 0) > 0 ? 'Lunch Used ✓' : 'Lunch Break (30m)'}
-              </button>
-              <button
-                className="btn btn-info-600 radius-8"
-                disabled={busy || !breaksUnlocked || (att?.power1_minutes || 0) > 0}
-                onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power1' }), 'Power Break 1 Started (15m)')}
-              >
-                {(att?.power1_minutes || 0) > 0 ? 'Power 1 Used ✓' : 'Power Break 1 (15m)'}
-              </button>
-              <button
-                className="btn btn-info-600 radius-8"
-                disabled={busy || !breaksUnlocked || (att?.power2_minutes || 0) > 0}
-                onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power2' }), 'Power Break 2 Started (15m)')}
-              >
-                {(att?.power2_minutes || 0) > 0 ? 'Power 2 Used ✓' : 'Power Break 2 (15m)'}
-              </button>
+              {remainingSec > 0 ? (
+                <button
+                  className="btn btn-danger-600 radius-8"
+                  disabled={busy}
+                  onClick={() => doAction(() => api.post('/attendance/break/end'), 'Break ended. Productive time resumed!')}
+                >
+                  End Active Break ({fmtTimer(remainingSec)})
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="btn btn-warning-600 radius-8"
+                    disabled={busy || !breaksUnlocked || (att?.lunch_minutes || 0) > 0}
+                    onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'lunch' }), `Lunch Break Started (${data?.settings?.lunch_minutes || 30}m)`)}
+                    title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
+                  >
+                    {(att?.lunch_minutes || 0) > 0 ? 'Lunch Used ✓' : `Lunch Break (${data?.settings?.lunch_minutes || 30}m)`}
+                  </button>
+                  <button
+                    className="btn btn-info-600 radius-8"
+                    disabled={busy || !breaksUnlocked || (att?.power1_minutes || 0) > 0}
+                    onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power1' }), `Power Break 1 Started (${data?.settings?.power1_minutes || 15}m)`)}
+                    title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
+                  >
+                    {(att?.power1_minutes || 0) > 0 ? 'Power 1 Used ✓' : `Power Break 1 (${data?.settings?.power1_minutes || 15}m)`}
+                  </button>
+                  <button
+                    className="btn btn-info-600 radius-8"
+                    disabled={busy || !breaksUnlocked || (att?.power2_minutes || 0) > 0}
+                    onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power2' }), `Power Break 2 Started (${data?.settings?.power2_minutes || 15}m)`)}
+                    title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
+                  >
+                    {(att?.power2_minutes || 0) > 0 ? 'Power 2 Used ✓' : `Power Break 2 (${data?.settings?.power2_minutes || 15}m)`}
+                  </button>
+                </>
+              )}
             </>
           )}
 

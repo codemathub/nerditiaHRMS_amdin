@@ -92,7 +92,7 @@ export default function UserAdd() {
     <div className="dashboard-main-body">
       <PageHeader
         title="Add New User"
-        breadcrumb={[{ label: 'Users', path: '/users' }, { label: 'Add User', active: true }]}
+        breadcrumb="Add User"
       />
 
       <div className="card">

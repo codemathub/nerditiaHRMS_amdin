@@ -116,7 +116,7 @@ export default function Departments() {
     <div className="dashboard-main-body">
       <PageHeader
         title="Departments & Designations"
-        breadcrumb={[{ label: 'Administration' }, { label: 'Departments & Designations', active: true }]}
+        breadcrumb="Departments"
       />
 
       {msg.text && (

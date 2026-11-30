@@ -13,11 +13,14 @@ export default function AdminSettings() {
     check_out_time: '18:30',
     grace_minutes: 10,
     total_productive_hours: 8.0,
+    break_unlock_mode: 'after_hours', // 'after_hours', 'fixed_time', 'anytime'
+    break_min_worked_hours: 4.0,
     break_unlock_time: '13:45',
     lunch_minutes: 30,
     power1_minutes: 15,
     power2_minutes: 15,
     ot_buffer_hours: 1.0,
+    geofence_enabled: true,
     office_name: '',
     office_latitude: '',
     office_longitude: '',
@@ -43,14 +46,17 @@ export default function AdminSettings() {
           check_out_time: res.data.check_out_time || '18:30',
           grace_minutes: res.data.grace_minutes ?? 10,
           total_productive_hours: res.data.total_productive_hours ?? 8.0,
+          break_unlock_mode: res.data.break_unlock_mode || 'after_hours',
+          break_min_worked_hours: res.data.break_min_worked_hours ?? 4.0,
           break_unlock_time: res.data.break_unlock_time || '13:45',
           lunch_minutes: res.data.lunch_minutes ?? 30,
           power1_minutes: res.data.power1_minutes ?? 15,
           power2_minutes: res.data.power2_minutes ?? 15,
           ot_buffer_hours: res.data.ot_buffer_hours ?? 1.0,
+          geofence_enabled: Boolean(res.data.geofence_enabled ?? true),
           office_name: res.data.office_name || '',
-          office_latitude: res.data.office_latitude !== null ? res.data.office_latitude : '',
-          office_longitude: res.data.office_longitude !== null ? res.data.office_longitude : '',
+          office_latitude: res.data.office_latitude !== null && res.data.office_latitude !== undefined ? res.data.office_latitude : '',
+          office_longitude: res.data.office_longitude !== null && res.data.office_longitude !== undefined ? res.data.office_longitude : '',
           office_radius_meters: res.data.office_radius_meters ?? 10,
         })
       }
@@ -62,10 +68,17 @@ export default function AdminSettings() {
   }
 
   const handleChange = (e) => {
-    const { name, value, type } = e.target
+    const { name, value, type, checked } = e.target
     setForm((prev) => ({
       ...prev,
-      [name]: type === 'number' ? (value === '' ? '' : parseFloat(value)) : value,
+      [name]:
+        type === 'checkbox'
+          ? checked
+          : type === 'number'
+          ? value === ''
+            ? ''
+            : parseFloat(value)
+          : value,
     }))
   }
 
@@ -126,16 +139,18 @@ export default function AdminSettings() {
         ...form,
         grace_minutes: parseInt(form.grace_minutes, 10) || 0,
         total_productive_hours: parseFloat(form.total_productive_hours) || 8.0,
+        break_min_worked_hours: parseFloat(form.break_min_worked_hours) || 4.0,
         lunch_minutes: parseInt(form.lunch_minutes, 10) || 30,
         power1_minutes: parseInt(form.power1_minutes, 10) || 15,
         power2_minutes: parseInt(form.power2_minutes, 10) || 15,
         ot_buffer_hours: parseFloat(form.ot_buffer_hours) || 1.0,
+        geofence_enabled: Boolean(form.geofence_enabled),
         office_latitude: form.office_latitude !== '' ? parseFloat(form.office_latitude) : null,
         office_longitude: form.office_longitude !== '' ? parseFloat(form.office_longitude) : null,
         office_radius_meters: parseFloat(form.office_radius_meters) || 10.0,
       }
       await api.put('/admin/settings', payload)
-      setMsg({ type: 'success', text: 'Office & Attendance settings saved successfully!' })
+      setMsg({ type: 'success', text: 'Office & Attendance settings saved and activated successfully!' })
     } catch (err) {
       setMsg({ type: 'danger', text: err.response?.data?.detail || 'Failed to update settings' })
     } finally {
@@ -143,13 +158,13 @@ export default function AdminSettings() {
     }
   }
 
-  if (loading) return <LoadingState />
+  if (loading) return <LoadingState text="Loading Attendance Settings..." />
 
   return (
     <div className="dashboard-main-body">
       <PageHeader
-        title="Attendance & Office Settings"
-        breadcrumb={[{ label: 'Administration' }, { label: 'Settings', active: true }]}
+        title="Attendance &amp; Office Settings"
+        breadcrumb="Office Settings"
       />
 
       {msg.text && (
@@ -161,12 +176,12 @@ export default function AdminSettings() {
 
       <form onSubmit={handleSave}>
         <div className="row gy-4">
-          {/* Working Timings & Productive Hours */}
+          {/* Card 1: Shift & Attendance Timings */}
           <div className="col-lg-6">
             <div className="card h-100">
               <div className="card-header border-bottom bg-base py-16 px-24 d-flex align-items-center gap-2">
                 <iconify-icon icon="solar:clock-circle-bold-duotone" className="text-primary-600 text-xl"></iconify-icon>
-                <h6 className="text-lg fw-semibold mb-0">Daily Shift & Attendance Timings</h6>
+                <h6 className="text-lg fw-semibold mb-0">Daily Shift &amp; Working Hours</h6>
               </div>
               <div className="card-body p-24">
                 <div className="row gy-3">
@@ -180,7 +195,7 @@ export default function AdminSettings() {
                       onChange={handleChange}
                       required
                     />
-                    <small className="text-muted">Standard scheduled punch-in time</small>
+                    <small className="text-muted">Scheduled punch-in start time</small>
                   </div>
 
                   <div className="col-sm-6">
@@ -193,7 +208,7 @@ export default function AdminSettings() {
                       onChange={handleChange}
                       required
                     />
-                    <small className="text-muted">Standard scheduled punch-out time</small>
+                    <small className="text-muted">Scheduled punch-out end time</small>
                   </div>
 
                   <div className="col-sm-6">
@@ -208,7 +223,7 @@ export default function AdminSettings() {
                       onChange={handleChange}
                       required
                     />
-                    <small className="text-muted">Punches within this buffer snap to start time</small>
+                    <small className="text-muted">Punches within grace snap to start time</small>
                   </div>
 
                   <div className="col-sm-6">
@@ -227,20 +242,7 @@ export default function AdminSettings() {
                     <small className="text-muted">Net worked hours required daily (e.g. 8.0)</small>
                   </div>
 
-                  <div className="col-sm-6">
-                    <label className="form-label fw-semibold">Break Unlock Time</label>
-                    <input
-                      type="time"
-                      className="form-control"
-                      name="break_unlock_time"
-                      value={form.break_unlock_time}
-                      onChange={handleChange}
-                      required
-                    />
-                    <small className="text-muted">Breaks unlock after this time daily</small>
-                  </div>
-
-                  <div className="col-sm-6">
+                  <div className="col-sm-12">
                     <label className="form-label fw-semibold">Overtime (OT) Buffer (Hours)</label>
                     <input
                       type="number"
@@ -253,11 +255,101 @@ export default function AdminSettings() {
                       onChange={handleChange}
                       required
                     />
-                    <small className="text-muted">Unpaid buffer before Auto-OT kicks in</small>
+                    <small className="text-muted">Unpaid buffer after shift before Auto-OT and manual OT unlock</small>
                   </div>
                 </div>
 
                 <hr className="my-20" />
+
+                {/* Card 1b: Break Unlock Rule Configuration */}
+                <h6 className="text-md fw-semibold mb-12 text-primary-600 d-flex align-items-center gap-2">
+                  <iconify-icon icon="solar:cup-hot-bold-duotone"></iconify-icon>
+                  Break Timing &amp; Unlock Rules
+                </h6>
+                <div className="mb-16">
+                  <label className="form-label fw-semibold">When Can Employees Take Breaks?</label>
+                  <div className="d-flex flex-column gap-2">
+                    <div className="form-check">
+                      <input
+                        className="form-check-input"
+                        type="radio"
+                        name="break_unlock_mode"
+                        id="mode_after_hours"
+                        value="after_hours"
+                        checked={form.break_unlock_mode === 'after_hours'}
+                        onChange={handleChange}
+                      />
+                      <label className="form-check-label fw-medium" htmlFor="mode_after_hours">
+                        After Working Minimum Shift Hours (e.g. after working 4 hours)
+                      </label>
+                    </div>
+                    <div className="form-check">
+                      <input
+                        className="form-check-input"
+                        type="radio"
+                        name="break_unlock_mode"
+                        id="mode_fixed_time"
+                        value="fixed_time"
+                        checked={form.break_unlock_mode === 'fixed_time'}
+                        onChange={handleChange}
+                      />
+                      <label className="form-check-label fw-medium" htmlFor="mode_fixed_time">
+                        Fixed Clock Time (e.g. after 01:45 PM)
+                      </label>
+                    </div>
+                    <div className="form-check">
+                      <input
+                        className="form-check-input"
+                        type="radio"
+                        name="break_unlock_mode"
+                        id="mode_anytime"
+                        value="anytime"
+                        checked={form.break_unlock_mode === 'anytime'}
+                        onChange={handleChange}
+                      />
+                      <label className="form-check-label fw-medium" htmlFor="mode_anytime">
+                        Flexible / Anytime (Employees can take break anytime after Clocking IN)
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {form.break_unlock_mode === 'after_hours' && (
+                  <div className="mb-16 bg-light p-12 radius-8 border">
+                    <label className="form-label fw-semibold text-xs text-secondary-light">
+                      Minimum Hours Worked Before Break Unlocks:
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      max="8"
+                      className="form-control"
+                      name="break_min_worked_hours"
+                      value={form.break_min_worked_hours}
+                      onChange={handleChange}
+                    />
+                    <small className="text-muted">
+                      Employees can take Lunch or Power Breaks after working this many hours (e.g. 4.0h)
+                    </small>
+                  </div>
+                )}
+
+                {form.break_unlock_mode === 'fixed_time' && (
+                  <div className="mb-16 bg-light p-12 radius-8 border">
+                    <label className="form-label fw-semibold text-xs text-secondary-light">
+                      Fixed Break Unlock Time (Daily):
+                    </label>
+                    <input
+                      type="time"
+                      className="form-control"
+                      name="break_unlock_time"
+                      value={form.break_unlock_time}
+                      onChange={handleChange}
+                    />
+                  </div>
+                )}
+
                 <h6 className="text-sm fw-semibold mb-12 text-secondary-light">Break Durations (Minutes)</h6>
                 <div className="row gy-3">
                   <div className="col-4">
@@ -304,16 +396,34 @@ export default function AdminSettings() {
             </div>
           </div>
 
-          {/* Office Geofencing & Location */}
+          {/* Card 2: Office Geofencing & Location */}
           <div className="col-lg-6">
             <div className="card h-100">
-              <div className="card-header border-bottom bg-base py-16 px-24 d-flex align-items-center gap-2">
-                <iconify-icon icon="solar:map-point-wave-bold-duotone" className="text-success-main text-xl"></iconify-icon>
-                <h6 className="text-lg fw-semibold mb-0">Office Location &amp; Geofencing</h6>
+              <div className="card-header border-bottom bg-base py-16 px-24 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div className="d-flex align-items-center gap-2">
+                  <iconify-icon icon="solar:map-point-wave-bold-duotone" className="text-success-main text-xl"></iconify-icon>
+                  <h6 className="text-lg fw-semibold mb-0">Office Location &amp; Geofencing</h6>
+                </div>
+                <div className="form-check form-switch mb-0">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    role="switch"
+                    id="geofence_switch"
+                    name="geofence_enabled"
+                    checked={form.geofence_enabled}
+                    onChange={handleChange}
+                  />
+                  <label className="form-check-label fw-semibold text-xs" htmlFor="geofence_switch">
+                    {form.geofence_enabled ? 'Geofence Active' : 'Geofence Disabled'}
+                  </label>
+                </div>
               </div>
               <div className="card-body p-24">
                 <p className="text-muted text-sm mb-16">
-                  Set office coordinates and acceptable punch radius. Employees must be within this perimeter to Mark IN.
+                  {form.geofence_enabled
+                    ? 'Employees must be within the specified radius of the office to Mark IN.'
+                    : 'Geofence is currently disabled. Employees can Mark IN from anywhere with GPS captured.'}
                 </p>
 
                 {/* Address Search via Nominatim */}
@@ -413,11 +523,11 @@ export default function AdminSettings() {
                       <option value="10">10 Meters (Exact office floor)</option>
                       <option value="15">15 Meters (Office unit &amp; doorstep)</option>
                       <option value="30">30 Meters (Whole building perimeter)</option>
-                      <option value="50">50 Meters (Campus/Parking lot)</option>
+                      <option value="50">50 Meters (Campus / Parking lot)</option>
                       <option value="100">100 Meters (Broad block)</option>
                     </select>
                     <small className="text-muted">
-                      Employees outside this radius will be blocked with exact distance warning.
+                      Employees outside this radius will be blocked with exact distance warning when geofence is active.
                     </small>
                   </div>
                 </div>
@@ -441,7 +551,7 @@ export default function AdminSettings() {
                   {saving ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                      Saving...
+                      Saving Settings...
                     </>
                   ) : (
                     'Save All Settings'

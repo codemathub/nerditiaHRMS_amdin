@@ -1,9 +1,13 @@
 import React, { useState } from 'react'
-import { NavLink, Link } from 'react-router-dom'
-import { useAuth, ROLES } from '../../context/AuthContext'
+import { NavLink, Link, useLocation } from 'react-router-dom'
+import { useAuth, ROLES, ROLE_LABELS } from '../../context/AuthContext'
+import './sidebar.css'
 
-export default function Sidebar({ isOpen, onClose }) {
-  const { user } = useAuth()
+export default function Sidebar({ isOpen, onClose, isCollapsed }) {
+  const { user, logout } = useAuth()
+  const location = useLocation()
+
+  // Track dropdown open states; auto-open if current path matches children
   const [openMenus, setOpenMenus] = useState({
     attendance: true,
     users: false,
@@ -25,63 +29,124 @@ export default function Sidebar({ isOpen, onClose }) {
   const isHR = role === ROLES.HR
   const isEmployee = role !== ROLES.MASTER_ADMIN
 
+  // Generate initials for avatar
+  const getInitials = (name) => {
+    if (!name) return 'U'
+    const parts = name.trim().split(/\s+/)
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  }
+
+  const displayName = user.user_name || user.login_user_name || 'User'
+  const roleTitle = ROLE_LABELS[role] || user.designation || 'Staff'
+
   return (
-    <aside className={`sidebar ${isOpen ? 'sidebar-open' : ''}`}>
-      <button type="button" className="sidebar-close-btn" onClick={onClose}>
-        <iconify-icon icon="radix-icons:cross-2"></iconify-icon>
-      </button>
-      <div>
-        <Link to="/" className="sidebar-logo">
+    <aside
+      className={`sidebar modern-sidebar ${isOpen ? 'sidebar-open' : ''} ${
+        isCollapsed ? 'collapsed active' : ''
+      }`}
+    >
+      {/* Brand Header */}
+      <div className="sidebar-header">
+        <Link to="/" className="brand-link">
           <img
             src="/uploads/logos/logo.png"
             alt="Nerditia"
-            className="light-logo"
-            style={{ filter: 'invert(1)', maxHeight: 40, objectFit: 'contain' }}
-            onError={(e) => { e.target.onerror = null; e.target.src = '/assets/images/1logo.png' }}
+            className="brand-logo-img light-logo"
+            style={{ filter: 'invert(1)', maxHeight: 32 }}
+            onError={(e) => {
+              e.target.onerror = null
+              e.target.src = '/assets/images/1logo.png'
+            }}
           />
           <img
             src="/uploads/logos/logo.png"
             alt="Nerditia"
-            className="dark-logo"
-            style={{ filter: 'none', maxHeight: 40, objectFit: 'contain' }}
-            onError={(e) => { e.target.onerror = null; e.target.src = '/assets/images/logo-light.png' }}
+            className="brand-logo-img dark-logo"
+            style={{ filter: 'none', maxHeight: 32 }}
+            onError={(e) => {
+              e.target.onerror = null
+              e.target.src = '/assets/images/logo-light.png'
+            }}
           />
-          <img
-            src="/uploads/logos/logo-icon.png"
-            alt="Nerditia"
-            className="logo-icon"
-            style={{ maxHeight: 36, objectFit: 'contain' }}
-            onError={(e) => { e.target.onerror = null; e.target.src = '/assets/images/logo-icon.png' }}
-          />
+          <span className="brand-badge">HRMS</span>
         </Link>
+
+        {/* Mobile Close Button */}
+        <button
+          type="button"
+          className="mobile-close-btn"
+          onClick={onClose}
+          aria-label="Close Sidebar"
+        >
+          <iconify-icon icon="radix-icons:cross-2" style={{ fontSize: 16 }}></iconify-icon>
+        </button>
       </div>
 
-      <div className="sidebar-menu-area" onClick={(e) => {
-        if (e.target.closest('a') && !e.target.closest('a[href^="#"]')) {
-          onClose()
-        }
-      }}>
+      {/* Workspace Status Strip */}
+      <div className="workspace-strip">
+        <div className="workspace-title">
+          <span className="workspace-live-dot" />
+          <span>Nerditia HQ</span>
+        </div>
+        <span className="workspace-role-pill">{isMasterAdmin ? 'Admin' : isHR ? 'HR' : 'Member'}</span>
+      </div>
+
+      {/* Scrollable Navigation Menu */}
+      <div
+        className="sidebar-menu-area"
+        onClick={(e) => {
+          if (e.target.closest('a') && !e.target.closest('a[href^="#"]')) {
+            onClose && onClose()
+          }
+        }}
+      >
         <ul className="sidebar-menu" id="sidebar-menu">
+          {/* Main Group */}
+          <li className="sidebar-menu-group-title">
+            <span>Main</span>
+          </li>
+
           <li>
             <NavLink to="/" end className={({ isActive }) => (isActive ? 'active-page' : '')}>
-              <iconify-icon icon="solar:home-smile-angle-outline" className="menu-icon"></iconify-icon>
-              <span>Dashboard</span>
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:home-smile-angle-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">Dashboard</span>
             </NavLink>
           </li>
 
-          <li className="sidebar-menu-group-title">Operations</li>
+          {/* Operations Group */}
+          <li className="sidebar-menu-group-title">
+            <span>Operations</span>
+          </li>
 
-          {/* Attendance & Leaves */}
+          {/* Attendance & Leaves Dropdown */}
           <li className={`dropdown ${openMenus.attendance ? 'open' : ''}`}>
-            <a href="#attendance" onClick={(e) => { e.preventDefault(); toggleMenu('attendance') }}>
-              <iconify-icon icon="solar:calendar-mark-outline" className="menu-icon"></iconify-icon>
-              <span>Attendance &amp; Leaves</span>
-            </a>
-            <ul className="sidebar-submenu" style={{ display: openMenus.attendance ? 'block' : 'none' }}>
+            <button
+              type="button"
+              className="dropdown-toggle-btn"
+              onClick={() => toggleMenu('attendance')}
+            >
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:calendar-mark-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">Attendance &amp; Leaves</span>
+              <iconify-icon
+                icon="heroicons:chevron-right-20-solid"
+                className="dropdown-chevron"
+              ></iconify-icon>
+            </button>
+
+            <ul
+              className="sidebar-submenu"
+              style={{ display: openMenus.attendance ? 'block' : 'none' }}
+            >
               {isEmployee && (
                 <li>
                   <NavLink to="/attendance-report">
-                    <i className="ri-circle-fill circle-icon text-primary-600 w-auto"></i> My Attendance Report
+                    <span className="sub-dot dot-primary"></span>
+                    <span>My Attendance Report</span>
                   </NavLink>
                 </li>
               )}
@@ -89,12 +154,14 @@ export default function Sidebar({ isOpen, onClose }) {
                 <>
                   <li>
                     <NavLink to="/admin/attendance">
-                      <i className="ri-circle-fill circle-icon text-warning-main w-auto"></i> Manage Attendance
+                      <span className="sub-dot dot-warning"></span>
+                      <span>Manage Attendance</span>
                     </NavLink>
                   </li>
                   <li>
                     <NavLink to="/admin/report">
-                      <i className="ri-circle-fill circle-icon text-success-main w-auto"></i> Salary Report
+                      <span className="sub-dot dot-success"></span>
+                      <span>Salary Report</span>
                     </NavLink>
                   </li>
                 </>
@@ -103,12 +170,14 @@ export default function Sidebar({ isOpen, onClose }) {
                 <>
                   <li>
                     <NavLink to="/leave-requests">
-                      <i className="ri-circle-fill circle-icon text-info-main w-auto"></i> Leave Requests
+                      <span className="sub-dot dot-info"></span>
+                      <span>Leave Requests</span>
                     </NavLink>
                   </li>
                   <li>
                     <NavLink to="/holidays">
-                      <i className="ri-circle-fill circle-icon text-danger-main w-auto"></i> Holiday &amp; Paid Leave
+                      <span className="sub-dot dot-danger"></span>
+                      <span>Holiday &amp; Paid Leave</span>
                     </NavLink>
                   </li>
                 </>
@@ -116,74 +185,114 @@ export default function Sidebar({ isOpen, onClose }) {
               {(isMasterAdmin || isManager || isHR) && (
                 <li>
                   <NavLink to="/break-queue">
-                    <i className="ri-circle-fill circle-icon text-purple w-auto"></i> Break Queue (All)
+                    <span className="sub-dot dot-purple"></span>
+                    <span>Break Queue (Live)</span>
                   </NavLink>
                 </li>
               )}
               {isEmployee && (
                 <li>
                   <NavLink to="/my-break-queue">
-                    <i className="ri-circle-fill circle-icon text-secondary w-auto"></i> My Break Log
+                    <span className="sub-dot dot-primary"></span>
+                    <span>My Break Log</span>
                   </NavLink>
                 </li>
               )}
             </ul>
           </li>
 
-          {/* Users & Hierarchy Management */}
+          {/* Users & Teams (Admin/Manager/HR) */}
           {(isMasterAdmin || isManager || isHR) && (
             <li className={`dropdown ${openMenus.users ? 'open' : ''}`}>
-              <a href="#users" onClick={(e) => { e.preventDefault(); toggleMenu('users') }}>
-                <iconify-icon icon="flowbite:users-group-outline" className="menu-icon"></iconify-icon>
-                <span>Users &amp; Teams</span>
-              </a>
-              <ul className="sidebar-submenu" style={{ display: openMenus.users ? 'block' : 'none' }}>
+              <button
+                type="button"
+                className="dropdown-toggle-btn"
+                onClick={() => toggleMenu('users')}
+              >
+                <div className="nav-icon-box">
+                  <iconify-icon icon="flowbite:users-group-outline"></iconify-icon>
+                </div>
+                <span className="nav-item-label">Users &amp; Teams</span>
+                <iconify-icon
+                  icon="heroicons:chevron-right-20-solid"
+                  className="dropdown-chevron"
+                ></iconify-icon>
+              </button>
+
+              <ul
+                className="sidebar-submenu"
+                style={{ display: openMenus.users ? 'block' : 'none' }}
+              >
                 <li>
                   <NavLink to="/users">
-                    <i className="ri-circle-fill circle-icon text-primary-600 w-auto"></i> Users List
+                    <span className="sub-dot dot-primary"></span>
+                    <span>Users List</span>
                   </NavLink>
                 </li>
                 <li>
                   <NavLink to="/users/add">
-                    <i className="ri-circle-fill circle-icon text-info-main w-auto"></i> Add User
+                    <span className="sub-dot dot-info"></span>
+                    <span>Add User</span>
                   </NavLink>
                 </li>
                 <li>
                   <NavLink to="/departments">
-                    <i className="ri-circle-fill circle-icon text-success-main w-auto"></i> Departments &amp; Titles
+                    <span className="sub-dot dot-success"></span>
+                    <span>Departments &amp; Titles</span>
                   </NavLink>
                 </li>
               </ul>
             </li>
           )}
 
-          {/* Admin System Settings */}
+          {/* Office Settings (Master Admin) */}
           {isMasterAdmin && (
             <li>
-              <NavLink to="/admin/settings" className={({ isActive }) => (isActive ? 'active-page' : '')}>
-                <iconify-icon icon="solar:settings-outline" className="menu-icon"></iconify-icon>
-                <span>Office Settings</span>
+              <NavLink
+                to="/admin/settings"
+                className={({ isActive }) => (isActive ? 'active-page' : '')}
+              >
+                <div className="nav-icon-box">
+                  <iconify-icon icon="solar:settings-outline"></iconify-icon>
+                </div>
+                <span className="nav-item-label">Office Settings</span>
               </NavLink>
             </li>
           )}
 
           {/* Tasks */}
           <li className={`dropdown ${openMenus.tasks ? 'open' : ''}`}>
-            <a href="#tasks" onClick={(e) => { e.preventDefault(); toggleMenu('tasks') }}>
-              <iconify-icon icon="solar:checklist-minimalistic-outline" className="menu-icon"></iconify-icon>
-              <span>Tasks</span>
-            </a>
-            <ul className="sidebar-submenu" style={{ display: openMenus.tasks ? 'block' : 'none' }}>
+            <button
+              type="button"
+              className="dropdown-toggle-btn"
+              onClick={() => toggleMenu('tasks')}
+            >
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:checklist-minimalistic-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">Tasks</span>
+              <iconify-icon
+                icon="heroicons:chevron-right-20-solid"
+                className="dropdown-chevron"
+              ></iconify-icon>
+            </button>
+
+            <ul
+              className="sidebar-submenu"
+              style={{ display: openMenus.tasks ? 'block' : 'none' }}
+            >
               {(isMasterAdmin || isManager) && (
                 <>
                   <li>
                     <NavLink to="/tasks">
-                      <i className="ri-circle-fill circle-icon text-primary-600 w-auto"></i> All Tasks
+                      <span className="sub-dot dot-primary"></span>
+                      <span>All Tasks</span>
                     </NavLink>
                   </li>
                   <li>
                     <NavLink to="/tasks/add">
-                      <i className="ri-circle-fill circle-icon text-success-main w-auto"></i> Add Task
+                      <span className="sub-dot dot-success"></span>
+                      <span>Add Task</span>
                     </NavLink>
                   </li>
                 </>
@@ -191,7 +300,8 @@ export default function Sidebar({ isOpen, onClose }) {
               {isEmployee && (
                 <li>
                   <NavLink to="/my-tasks">
-                    <i className="ri-circle-fill circle-icon text-warning-main w-auto"></i> My Tasks
+                    <span className="sub-dot dot-warning"></span>
+                    <span>My Tasks</span>
                   </NavLink>
                 </li>
               )}
@@ -200,21 +310,37 @@ export default function Sidebar({ isOpen, onClose }) {
 
           {/* EOD Reports */}
           <li className={`dropdown ${openMenus.eod ? 'open' : ''}`}>
-            <a href="#eod" onClick={(e) => { e.preventDefault(); toggleMenu('eod') }}>
-              <iconify-icon icon="solar:document-text-outline" className="menu-icon"></iconify-icon>
-              <span>EOD Reports</span>
-            </a>
-            <ul className="sidebar-submenu" style={{ display: openMenus.eod ? 'block' : 'none' }}>
+            <button
+              type="button"
+              className="dropdown-toggle-btn"
+              onClick={() => toggleMenu('eod')}
+            >
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:document-text-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">EOD Reports</span>
+              <iconify-icon
+                icon="heroicons:chevron-right-20-solid"
+                className="dropdown-chevron"
+              ></iconify-icon>
+            </button>
+
+            <ul
+              className="sidebar-submenu"
+              style={{ display: openMenus.eod ? 'block' : 'none' }}
+            >
               {isEmployee && (
                 <>
                   <li>
                     <NavLink to="/eod/submit">
-                      <i className="ri-circle-fill circle-icon text-primary-600 w-auto"></i> Submit EOD
+                      <span className="sub-dot dot-primary"></span>
+                      <span>Submit EOD</span>
                     </NavLink>
                   </li>
                   <li>
                     <NavLink to="/eod/my">
-                      <i className="ri-circle-fill circle-icon text-info-main w-auto"></i> My EOD Reports
+                      <span className="sub-dot dot-info"></span>
+                      <span>My EOD Reports</span>
                     </NavLink>
                   </li>
                 </>
@@ -222,30 +348,47 @@ export default function Sidebar({ isOpen, onClose }) {
               {(isMasterAdmin || isHR || isManager) && (
                 <li>
                   <NavLink to="/eod/list">
-                    <i className="ri-circle-fill circle-icon text-success-main w-auto"></i> All EOD Reports
+                    <span className="sub-dot dot-success"></span>
+                    <span>All EOD Reports</span>
                   </NavLink>
                 </li>
               )}
             </ul>
           </li>
 
-          {/* Petty Cash & Owner Expenses */}
+          {/* Petty Cash */}
           <li className={`dropdown ${openMenus.pettyCash ? 'open' : ''}`}>
-            <a href="#petty-cash" onClick={(e) => { e.preventDefault(); toggleMenu('pettyCash') }}>
-              <iconify-icon icon="solar:wallet-money-outline" className="menu-icon"></iconify-icon>
-              <span>Petty Cash</span>
-            </a>
-            <ul className="sidebar-submenu" style={{ display: openMenus.pettyCash ? 'block' : 'none' }}>
+            <button
+              type="button"
+              className="dropdown-toggle-btn"
+              onClick={() => toggleMenu('pettyCash')}
+            >
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:wallet-money-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">Petty Cash</span>
+              <iconify-icon
+                icon="heroicons:chevron-right-20-solid"
+                className="dropdown-chevron"
+              ></iconify-icon>
+            </button>
+
+            <ul
+              className="sidebar-submenu"
+              style={{ display: openMenus.pettyCash ? 'block' : 'none' }}
+            >
               {(isMasterAdmin || isHR) && (
                 <>
                   <li>
                     <NavLink to="/petty-cash/add">
-                      <i className="ri-circle-fill circle-icon text-primary-600 w-auto"></i> Add Cash / Expense
+                      <span className="sub-dot dot-primary"></span>
+                      <span>Add Cash / Expense</span>
                     </NavLink>
                   </li>
                   <li>
                     <NavLink to="/petty-cash">
-                      <i className="ri-circle-fill circle-icon text-warning-main w-auto"></i> Petty Cash List
+                      <span className="sub-dot dot-warning"></span>
+                      <span>Petty Cash List</span>
                     </NavLink>
                   </li>
                 </>
@@ -253,14 +396,16 @@ export default function Sidebar({ isOpen, onClose }) {
               {isEmployee && (
                 <li>
                   <NavLink to="/petty-cash/my">
-                    <i className="ri-circle-fill circle-icon text-info-main w-auto"></i> My Petty Cash
+                    <span className="sub-dot dot-info"></span>
+                    <span>My Petty Cash</span>
                   </NavLink>
                 </li>
               )}
               {isMasterAdmin && (
                 <li>
                   <NavLink to="/owner-expenses">
-                    <i className="ri-circle-fill circle-icon text-danger-main w-auto"></i> Owner Expenses
+                    <span className="sub-dot dot-danger"></span>
+                    <span>Owner Expenses</span>
                   </NavLink>
                 </li>
               )}
@@ -270,47 +415,99 @@ export default function Sidebar({ isOpen, onClose }) {
           {/* Graphic Assets */}
           {(isMasterAdmin || role === ROLES.GRAPHIC_EXEC || role === ROLES.SOCIAL_EXEC) && (
             <li className={`dropdown ${openMenus.graphics ? 'open' : ''}`}>
-              <a href="#graphics" onClick={(e) => { e.preventDefault(); toggleMenu('graphics') }}>
-                <iconify-icon icon="solar:gallery-wide-outline" className="menu-icon"></iconify-icon>
-                <span>Graphics</span>
-              </a>
-              <ul className="sidebar-submenu" style={{ display: openMenus.graphics ? 'block' : 'none' }}>
+              <button
+                type="button"
+                className="dropdown-toggle-btn"
+                onClick={() => toggleMenu('graphics')}
+              >
+                <div className="nav-icon-box">
+                  <iconify-icon icon="solar:gallery-wide-outline"></iconify-icon>
+                </div>
+                <span className="nav-item-label">Graphics</span>
+                <iconify-icon
+                  icon="heroicons:chevron-right-20-solid"
+                  className="dropdown-chevron"
+                ></iconify-icon>
+              </button>
+
+              <ul
+                className="sidebar-submenu"
+                style={{ display: openMenus.graphics ? 'block' : 'none' }}
+              >
                 {(isMasterAdmin || role === ROLES.GRAPHIC_EXEC) && (
                   <li>
                     <NavLink to="/graphics/upload">
-                      <i className="ri-circle-fill circle-icon text-primary-600 w-auto"></i> Upload Graphic
+                      <span className="sub-dot dot-primary"></span>
+                      <span>Upload Graphic</span>
                     </NavLink>
                   </li>
                 )}
                 <li>
                   <NavLink to="/graphics">
-                    <i className="ri-circle-fill circle-icon text-success-main w-auto"></i> Graphic Gallery
+                    <span className="sub-dot dot-success"></span>
+                    <span>Graphic Gallery</span>
                   </NavLink>
                 </li>
               </ul>
             </li>
           )}
 
-          <li className="sidebar-menu-group-title">Account</li>
+          {/* Account Group */}
+          <li className="sidebar-menu-group-title">
+            <span>Account</span>
+          </li>
+
           <li>
-            <NavLink to="/notifications">
-              <iconify-icon icon="solar:bell-outline" className="menu-icon"></iconify-icon>
-              <span>Notifications</span>
+            <NavLink to="/notifications" className={({ isActive }) => (isActive ? 'active-page' : '')}>
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:bell-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">Notifications</span>
             </NavLink>
           </li>
+
           <li>
-            <NavLink to="/profile">
-              <iconify-icon icon="solar:user-circle-outline" className="menu-icon"></iconify-icon>
-              <span>My Profile</span>
+            <NavLink to="/profile" className={({ isActive }) => (isActive ? 'active-page' : '')}>
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:user-circle-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">My Profile</span>
             </NavLink>
           </li>
+
           <li>
-            <NavLink to="/password-reset">
-              <iconify-icon icon="solar:lock-password-outline" className="menu-icon"></iconify-icon>
-              <span>Password Reset</span>
+            <NavLink to="/password-reset" className={({ isActive }) => (isActive ? 'active-page' : '')}>
+              <div className="nav-icon-box">
+                <iconify-icon icon="solar:lock-password-outline"></iconify-icon>
+              </div>
+              <span className="nav-item-label">Password Reset</span>
             </NavLink>
           </li>
         </ul>
+      </div>
+
+      {/* Bottom User Card & Quick Logout */}
+      <div className="sidebar-user-card">
+        <div className="sidebar-user-avatar">
+          {getInitials(displayName)}
+        </div>
+        <div className="sidebar-user-info">
+          <div className="sidebar-user-name" title={displayName}>
+            {displayName}
+          </div>
+          <div className="sidebar-user-role">
+            {roleTitle}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="sidebar-logout-btn"
+          onClick={logout}
+          title="Sign Out"
+          aria-label="Sign Out"
+        >
+          <iconify-icon icon="solar:logout-2-outline" style={{ fontSize: 17 }}></iconify-icon>
+        </button>
       </div>
     </aside>
   )

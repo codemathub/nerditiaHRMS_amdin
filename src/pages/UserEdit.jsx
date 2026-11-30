@@ -86,7 +86,7 @@ export default function UserEdit() {
     <div className="dashboard-main-body">
       <PageHeader
         title={`Edit User — ${form.user_name}`}
-        breadcrumb={[{ label: 'Users', path: '/users' }, { label: 'Edit', active: true }]}
+        breadcrumb="Edit User"
       />
 
       <div className="card">
