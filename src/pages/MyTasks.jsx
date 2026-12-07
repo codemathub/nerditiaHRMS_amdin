@@ -156,6 +156,11 @@ export default function MyTasks() {
                               <strong>⚠️ Revision:</strong> {t.revision_note}
                             </div>
                           )}
+                          {t.revision_documents && t.revision_documents.length > 0 && (
+                            <div className="text-danger-600 text-xs mt-1">
+                              📎 {t.revision_documents.length} revision file(s) attached — open task to view
+                            </div>
+                          )}
                         </td>
                         <td className="text-nowrap">{t.due_date || '—'}</td>
                         <td>

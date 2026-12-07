@@ -166,15 +166,17 @@ export default function TaskSingleView() {
               </div>
 
               {/* Revision Alert if in revision */}
-              {task.revision_note && (
+              {(task.revision_note || (task.revision_documents && task.revision_documents.length > 0)) && (
                 <div className="alert alert-danger radius-8 p-16 mb-20">
                   <div className="d-flex align-items-center gap-2 mb-1">
                     <iconify-icon icon="solar:danger-triangle-bold" className="text-lg"></iconify-icon>
                     <strong className="text-sm">Revision Requested by Manager</strong>
                   </div>
-                  <p className="mb-0 text-sm" style={{ whiteSpace: 'pre-wrap' }}>
-                    {task.revision_note}
-                  </p>
+                  {task.revision_note && (
+                    <p className="mb-0 text-sm" style={{ whiteSpace: 'pre-wrap' }}>
+                      {task.revision_note}
+                    </p>
+                  )}
                   {task.revision_documents && task.revision_documents.length > 0 && (
                     <div className="d-flex flex-wrap gap-2 mt-10">
                       {task.revision_documents.map((doc, idx) => {
