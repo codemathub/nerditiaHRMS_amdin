@@ -91,26 +91,16 @@ export function SyncProvider({ children }) {
 
     checkNow()
     let es = null
-    let fallbackTimer = null
-
-    const startFallback = () => {
-      if (!fallbackTimer) {
-        fallbackTimer = setInterval(checkNow, 5000)
+    // Always keep a lightweight visible-tab poll running so Admin/HR stay synced even if SSE stalls behind a proxy
+    const heartbeatTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        checkNow()
       }
-    }
-    const stopFallback = () => {
-      if (fallbackTimer) {
-        clearInterval(fallbackTimer)
-        fallbackTimer = null
-      }
-    }
+    }, 5000)
 
     if (typeof EventSource !== 'undefined') {
       const base = (api.defaults.baseURL || '/api').replace(/\/$/, '')
       es = new EventSource(`${base}/sync/stream`, { withCredentials: true })
-      es.onopen = () => {
-        stopFallback()
-      }
       es.onmessage = (evt) => {
         try {
           const snap = JSON.parse(evt.data)
@@ -123,10 +113,8 @@ export function SyncProvider({ children }) {
         } catch {}
       }
       es.onerror = () => {
-        startFallback()
+        // Heartbeat timer continues polling automatically
       }
-    } else {
-      startFallback()
     }
 
     const onWake = () => {
@@ -137,7 +125,7 @@ export function SyncProvider({ children }) {
 
     return () => {
       if (es) es.close()
-      stopFallback()
+      clearInterval(heartbeatTimer)
       document.removeEventListener('visibilitychange', onWake)
       window.removeEventListener('focus', checkNow)
     }
