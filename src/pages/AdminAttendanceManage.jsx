@@ -425,7 +425,27 @@ export default function AdminAttendanceManage() {
                       <td>{a?.in_time ? <LocationBadge location={a?.in_location} /> : '-'}</td>
                       <td className="text-nowrap">{a?.out_time ? new Date(a.out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '-'}</td>
                       <td>{a?.out_time ? <LocationBadge location={a?.out_location} /> : '-'}</td>
-                      <td>{a ? `${a.worked_hours}h` : '-'}</td>
+                      <td>
+                        {a ? (
+                          <div className="d-flex align-items-center gap-1">
+                            <span>{a.worked_hours}h</span>
+                            {(d.break_deduction_hours || a.break_deduction_hours || 0) > 0 && (
+                              <span
+                                className="badge bg-danger-focus text-danger-main border px-6 py-2 radius-6 text-xs d-inline-flex align-items-center gap-1"
+                                title={
+                                  d.break_deduction_reason ||
+                                  a.break_deduction_reason ||
+                                  `Break overage: -${d.break_deduction_hours || a.break_deduction_hours}h deducted from productive hours`
+                                }
+                                style={{ cursor: 'help' }}
+                              >
+                                -{d.break_deduction_hours || a.break_deduction_hours}h
+                                <iconify-icon icon="solar:info-circle-bold" className="text-sm"></iconify-icon>
+                              </span>
+                            )}
+                          </div>
+                        ) : '-'}
+                      </td>
                       <td>{a ? `${a.total_ot_hours}h` : '-'}</td>
                       <td className="fw-semibold">{d.payable_hours ?? 0}h</td>
                       <td>

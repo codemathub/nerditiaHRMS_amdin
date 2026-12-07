@@ -149,7 +149,21 @@ export default function AttendanceReport() {
                       <td className="text-nowrap">{d.out_time || '-'}</td>
                       <td>{d.out_time ? <LocationBadge location={d.out_location} /> : '-'}</td>
                       <td>{formatDurationText(d.breaks_seconds, d.breaks_minutes)}</td>
-                      <td>{d.worked}h</td>
+                      <td>
+                        <div className="d-flex align-items-center gap-1">
+                          <span>{d.worked}h</span>
+                          {(d.break_deduction_hours || 0) > 0 && (
+                            <span
+                              className="badge bg-danger-focus text-danger-main border px-6 py-2 radius-6 text-xs d-inline-flex align-items-center gap-1"
+                              title={d.break_deduction_reason || `Break overage: -${d.break_deduction_hours}h deducted from productive hours`}
+                              style={{ cursor: 'help' }}
+                            >
+                              -{d.break_deduction_hours}h
+                              <iconify-icon icon="solar:info-circle-bold" className="text-sm"></iconify-icon>
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td>{d.ot_hours}h</td>
                       <td className="fw-semibold">{d.payable_hours}h</td>
                       <td>

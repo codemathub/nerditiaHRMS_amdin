@@ -10,6 +10,25 @@ const BREAK_NAMES = {
   power2: 'Power Break 2',
 }
 
+function tryGetCurrentCoords() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(null)
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({
+          latitude: Number(pos.coords.latitude.toFixed(7)),
+          longitude: Number(pos.coords.longitude.toFixed(7)),
+          accuracy: pos.coords.accuracy ? Number(pos.coords.accuracy.toFixed(1)) : null,
+        }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 10000 }
+    )
+  })
+}
+
 function playBuzzerSound() {
   try {
     const audio = new Audio('/assets/sounds/buzzer.wav')
@@ -158,29 +177,40 @@ export default function BreakAlertOverlay() {
         toast.error(`⏰ ${label} ending in ${fmtCountdown(rem)}! Please end break soon.`, { duration: 6000 })
         showBrowserNotice(
           `${label} Ending in 2 Min`,
-          `${fmtCountdown(rem)} left. End your break or it will close automatically.`
+          `${fmtCountdown(rem)} left. Please end your break when you return to work.`
         )
         api.post('/attendance/break/warn-ending').catch(() => {})
       }
 
-      // Allowed break duration finished -> auto-close break cleanly and play buzzer once
+      // Allowed break duration finished -> play buzzer and attempt geofence-only auto-close
       if (rem <= 0 && key && autoClosedKeyRef.current !== key) {
         autoClosedKeyRef.current = key
         setShowModal(false)
-        api
-          .post('/attendance/break/end?auto=true')
-          .then(() => {
-            playBuzzerSound()
-            toast(`⏱ ${label} time over — break closed automatically. Work resumed.`, { duration: 6000 })
-            showBrowserNotice(
-              'Break Auto-Closed',
-              `${label} reached its allowed time and was closed automatically.`
-            )
+        playBuzzerSound()
+        tryGetCurrentCoords().then((coords) => {
+          if (!coords) {
+            toast(`⏰ ${label} time is over! Please end your break when you return to work.`, { duration: 6000 })
             fetchBreakState()
-          })
-          .catch(() => {
-            fetchBreakState()
-          })
+            return
+          }
+          api
+            .post('/attendance/break/end?auto=true', coords)
+            .then((res) => {
+              if (!res.data?.active_break_type) {
+                toast(`⏱ ${label} time over — break closed automatically. Work resumed.`, { duration: 6000 })
+                showBrowserNotice(
+                  'Break Closed',
+                  `${label} reached its allowed time and was closed.`
+                )
+              } else {
+                toast(`⏰ ${label} time is over! Please end your break when you return to work.`, { duration: 6000 })
+              }
+              fetchBreakState()
+            })
+            .catch(() => {
+              fetchBreakState()
+            })
+        })
       }
     }
 
@@ -228,9 +258,8 @@ export default function BreakAlertOverlay() {
               <div className="display-6 fw-bold text-warning-main">{fmtCountdown(remainingSec)}</div>
             </div>
             <p className="text-secondary-light mb-0">
-              Your <strong>{breakLabel}</strong> is about to finish. Please end your break manually — if you don&apos;t
-              close it or return after the allowed limit, it will <strong>auto-close</strong> when the timer reaches{' '}
-              <code>00:00</code>.
+              Your <strong>{breakLabel}</strong> is about to finish. Please return and end your break manually when
+              ready.
             </p>
           </div>
           <div className="modal-footer border-top py-16 px-24 d-flex justify-content-end gap-2">
