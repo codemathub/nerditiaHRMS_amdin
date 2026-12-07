@@ -2,8 +2,8 @@ import React from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-export default function ProtectedRoute({ children, roles }) {
-  const { user, loading } = useAuth()
+export default function ProtectedRoute({ children, roles, featureKey, allowManager = false }) {
+  const { user, loading, hasPermission } = useAuth()
 
   if (loading) {
     return (
@@ -20,6 +20,10 @@ export default function ProtectedRoute({ children, roles }) {
   }
 
   if (roles && roles.length > 0 && !roles.includes(user.user_type)) {
+    return <Navigate to="/" replace />
+  }
+
+  if (featureKey && !hasPermission(featureKey, allowManager)) {
     return <Navigate to="/" replace />
   }
 

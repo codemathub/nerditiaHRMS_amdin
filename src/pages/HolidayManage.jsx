@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../api/client'
+import { useAutoRefresh } from '../context/SyncContext'
 
 export default function HolidayManage() {
   const [holidays, setHolidays] = useState([])
@@ -34,6 +35,7 @@ export default function HolidayManage() {
   }
 
   useEffect(() => { load() }, [])
+  useAutoRefresh(['holidays', 'users'], load)
 
   const addHoliday = async (e) => {
     e.preventDefault()

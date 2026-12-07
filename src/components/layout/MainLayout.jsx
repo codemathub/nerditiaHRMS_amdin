@@ -2,6 +2,9 @@ import React, { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Navbar from './Navbar'
+import MissedPunchWarningModal from '../MissedPunchWarningModal'
+import BreakAlertOverlay from '../BreakAlertOverlay'
+import WebNotificationWatcher from '../WebNotificationWatcher'
 
 export default function MainLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -18,6 +21,9 @@ export default function MainLayout() {
         <div className="dashboard-main-body">
           <Outlet />
         </div>
+        <MissedPunchWarningModal />
+        <BreakAlertOverlay />
+        <WebNotificationWatcher />
         <footer className="d-footer">
           <div className="row align-items-center justify-content-between">
             <div className="col-auto">

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import api from '../api/client'
+import { useAutoRefresh } from '../context/SyncContext'
 import PageHeader from '../components/common/PageHeader'
 import StatusBadge from '../components/common/StatusBadge'
 import { LoadingState, EmptyState } from '../components/common/LoadingState'
@@ -12,18 +13,19 @@ export default function TaskList() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
 
-  const load = async () => {
-    setLoading(true)
+  const load = async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const q = statusFilter ? `?status=${statusFilter}` : ''
       const res = await api.get(`/tasks${q}`)
       setTasks(res.data)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   useEffect(() => { load() }, [statusFilter])
+  useAutoRefresh(['tasks'], () => load(true))
 
   const markStatus = async (id, status) => {
     await api.patch(`/tasks/${id}/status`, { status })
@@ -72,7 +74,7 @@ export default function TaskList() {
               <EmptyState title="No tasks found" subtitle="Create a new task using the + Add Task button." />
             ) : (
               <table className="table bordered-table mb-0">
-                <thead><tr><th>ID</th><th>Title</th><th>Assigned To</th><th>Due Date</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>ID</th><th>Title</th><th>Assigned To</th><th>Due Date</th><th>Proof / Docs</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
                   {filtered.map((t) => (
                     <tr key={t.task_id}>
@@ -80,6 +82,16 @@ export default function TaskList() {
                       <td className="fw-medium">{t.task_title}</td>
                       <td>{t.assigned_to_name || t.assigned_to || '-'}</td>
                       <td>{t.due_date || '-'}</td>
+                      <td>
+                        {t.documents && t.documents.length > 0 ? (
+                          <span className="badge bg-success-50 text-success-600 border border-success-200 px-8 py-4 radius-6 text-xs d-inline-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:paperclip-outline"></iconify-icon>
+                            <span>{t.documents.length} Attachment{t.documents.length > 1 ? 's' : ''}</span>
+                          </span>
+                        ) : (
+                          <span className="text-secondary-light text-sm">—</span>
+                        )}
+                      </td>
                       <td><StatusBadge status={t.status} /></td>
                       <td>
                         <div className="d-flex gap-2">

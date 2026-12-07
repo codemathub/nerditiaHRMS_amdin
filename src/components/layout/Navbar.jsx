@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../../api/client'
 import { ROLE_LABELS, useAuth } from '../../context/AuthContext'
+import { useAutoRefresh } from '../../context/SyncContext'
+import { getNotificationTarget } from '../../utils/notificationNav'
 
 export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
   const { user, logout } = useAuth()
@@ -30,15 +32,24 @@ export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
 
   useEffect(() => {
     fetchNotifications()
-    const timer = setInterval(fetchNotifications, 60000)
-    return () => clearInterval(timer)
   }, [])
+
+  useAutoRefresh(['notifications', 'leaves', 'tasks', 'missed_punch'], fetchNotifications)
 
   const handleDismiss = async (id, e) => {
     e.preventDefault()
     e.stopPropagation()
     await api.post(`/notifications/${id}/dismiss`)
     fetchNotifications()
+  }
+
+  const handleOpenNotification = (n) => {
+    if (n.is_read === 0) {
+      api.post(`/notifications/${n.id}/read`).catch(() => {})
+    }
+    const menuEl = document.querySelector('.navbar-header .dropdown-menu.show')
+    if (menuEl) menuEl.classList.remove('show')
+    navigate(getNotificationTarget(n, user))
   }
 
   const handleLogout = async () => {
@@ -107,10 +118,22 @@ export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
                     notifications.map((n) => (
                       <div
                         key={n.id}
-                        className="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between border-bottom"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleOpenNotification(n)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleOpenNotification(n)}
+                        style={{ cursor: 'pointer' }}
+                        className={`px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between border-bottom ${
+                          n.is_read === 0 ? 'bg-primary-50' : ''
+                        }`}
                       >
-                        <div>
-                          <h6 className="text-md fw-semibold mb-4">{n.title}</h6>
+                        <div className="flex-grow-1">
+                          <h6 className="text-md fw-semibold mb-4 d-flex align-items-center gap-2">
+                            <span>{n.title}</span>
+                            {n.is_read === 0 && (
+                              <span className="badge bg-primary-600 text-white" style={{ fontSize: 9 }}>New</span>
+                            )}
+                          </h6>
                           <p className="mb-0 text-sm text-secondary-light">{n.message}</p>
                         </div>
                         <button

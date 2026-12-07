@@ -1,18 +1,20 @@
 import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../api/client'
+import { useAutoRefresh } from '../context/SyncContext'
 
 export default function OwnerExpenseList() {
   const [rows, setRows] = useState([])
   const [selected, setSelected] = useState([])
 
-  const load = async () => {
+  const load = async (silent = false) => {
     const res = await api.get('/owner-expenses')
     setRows(res.data)
-    setSelected([])
+    if (!silent) setSelected([])
   }
 
   useEffect(() => { load() }, [])
+  useAutoRefresh(['owner_expenses'], () => load(true))
 
   const bulkUpdate = async (status) => {
     if (!selected.length) return

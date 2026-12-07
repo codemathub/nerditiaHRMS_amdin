@@ -2,20 +2,29 @@ import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../api/client'
 import LocationBadge from './common/LocationBadge'
+import { useAutoRefresh } from '../context/SyncContext'
 
 async function captureCoords() {
   if (!navigator.geolocation) return {}
-  try {
-    const pos = await new Promise((resolve, reject) =>
+  const getPos = (highAccuracy, timeoutMs) =>
+    new Promise((resolve, reject) =>
       navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-        timeout: 5000,
-        maximumAge: 0,
+        enableHighAccuracy: highAccuracy,
+        timeout: timeoutMs,
+        maximumAge: 15000,
       })
     )
+  try {
+    let pos
+    try {
+      pos = await getPos(true, 8000)
+    } catch {
+      pos = await getPos(false, 6000)
+    }
     return {
       latitude: Number(pos.coords.latitude.toFixed(6)),
       longitude: Number(pos.coords.longitude.toFixed(6)),
+      accuracy: pos.coords.accuracy ? Number(pos.coords.accuracy.toFixed(1)) : undefined,
     }
   } catch {
     return {}
@@ -50,16 +59,19 @@ export default function AttendanceBar({ onUpdated }) {
 
   useEffect(() => {
     fetchToday()
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchToday()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
+
+  useAutoRefresh(['attendance', 'leaves', 'settings'], fetchToday)
 
   useEffect(() => {
     const t = setInterval(() => {
-      setRemainingSec((s) => (s > 0 ? s - 1 : 0))
+      setRemainingSec((s) => {
+        if (s === 1) {
+          setTimeout(() => fetchToday(), 700)
+          return 0
+        }
+        return s > 0 ? s - 1 : 0
+      })
       if (data?.attendance?.in_time && !data?.attendance?.out_time) {
         setElapsedSec((e) => e + 1)
       }
@@ -81,9 +93,23 @@ export default function AttendanceBar({ onUpdated }) {
     }
   }
 
+  const handleBreakStart = (breakType, successMsg) => {
+    doAction(async () => {
+      const coords = data?.settings?.geofence_enabled ? await captureCoords() : {}
+      await api.post('/attendance/break', { break_type: breakType, ...coords })
+    }, successMsg)
+  }
+
+  const handleBreakEnd = () => {
+    doAction(async () => {
+      const coords = data?.settings?.geofence_enabled ? await captureCoords() : {}
+      await api.post('/attendance/break/end', coords)
+    }, 'Break ended.')
+  }
+
   const handleMarkIn = () => {
     doAction(async () => {
-      const coords = await captureCoords()
+      const coords = data?.settings?.geofence_enabled ? await captureCoords() : {}
       await api.post('/attendance/mark-in', coords)
     }, 'Marked IN successfully!')
   }
@@ -91,7 +117,7 @@ export default function AttendanceBar({ onUpdated }) {
   const handleMarkOut = () => {
     if (!window.confirm('Are you sure you want to Mark OUT for today?')) return
     doAction(async () => {
-      const coords = await captureCoords()
+      const coords = data?.settings?.geofence_enabled ? await captureCoords() : {}
       await api.post('/attendance/mark-out', coords)
     }, 'Marked OUT successfully!')
   }
@@ -133,6 +159,31 @@ export default function AttendanceBar({ onUpdated }) {
     return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`
   }
 
+  const fmtDur = (sec, fallbackMin = 0) => {
+    const totalSec = sec > 0 ? sec : (fallbackMin || 0) * 60
+    if (totalSec <= 0) return '0m'
+    const m = Math.floor(totalSec / 60)
+    const s = totalSec % 60
+    if (m === 0) return `${s}s`
+    return s > 0 ? `${m}m ${s}s` : `${m}m`
+  }
+
+  const slots = data?.break_summary?.slots || {}
+  const halfDayMode = data?.break_summary?.half_day_mode || null
+  const lunchAllowed = slots.lunch?.allowed !== false
+  const power1Allowed = slots.power1?.allowed !== false
+  const power2Allowed = slots.power2?.allowed !== false
+  const anyBreakAllowed = lunchAllowed || power1Allowed || power2Allowed
+  const carryoverSec = data?.break_summary?.carryover_seconds || 0
+  const carryoverMinLabel = fmtDur(carryoverSec)
+  const lunchUsed = slots.lunch ? slots.lunch.used : (att?.lunch_minutes || 0) > 0
+  const power1Used = slots.power1 ? slots.power1.used : (att?.power1_minutes || 0) > 0
+  const power2Used = slots.power2 ? slots.power2.used : (att?.power2_minutes || 0) > 0
+
+  const lunchAvailSec = slots.lunch?.available_seconds ?? ((data?.settings?.lunch_minutes || 30) * 60 + carryoverSec)
+  const p1AvailSec = slots.power1?.available_seconds ?? ((data?.settings?.power1_minutes || 15) * 60 + carryoverSec)
+  const p2AvailSec = slots.power2?.available_seconds ?? ((data?.settings?.power2_minutes || 15) * 60 + carryoverSec)
+
   return (
     <div className="card radius-12 mb-24 border">
       <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-16 px-24">
@@ -152,7 +203,7 @@ export default function AttendanceBar({ onUpdated }) {
           {isMarkedIn && !isMarkedOut && (
             <>
               <span className="badge bg-success-focus text-success-main px-12 py-6">
-                IN: {new Date(att.in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                IN: {new Date(att.in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
               </span>
               <span className="badge bg-primary-light text-primary-600 px-12 py-6 fw-semibold">
                 Shift: {fmtElapsed(elapsedSec)}
@@ -161,7 +212,7 @@ export default function AttendanceBar({ onUpdated }) {
           )}
           {isMarkedOut && (
             <span className="badge bg-primary-light text-primary-600 px-12 py-6">
-              OUT: {new Date(att.out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} | Worked: {att.worked_hours}h
+              OUT: {new Date(att.out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} | Worked: {att.worked_hours}h
             </span>
           )}
         </div>
@@ -201,36 +252,51 @@ export default function AttendanceBar({ onUpdated }) {
                 <button
                   className="btn btn-danger-600 radius-8"
                   disabled={busy}
-                  onClick={() => doAction(() => api.post('/attendance/break/end'), 'Break ended. Productive time resumed!')}
+                  onClick={handleBreakEnd}
                 >
                   End Active Break ({fmtTimer(remainingSec)})
                 </button>
+              ) : !anyBreakAllowed ? (
+                <span className="badge bg-secondary-light text-secondary-light px-12 py-8 radius-8">
+                  Half-Day Shift: No breaks allowed
+                </span>
               ) : (
                 <>
-                  <button
-                    className="btn btn-warning-600 radius-8"
-                    disabled={busy || !breaksUnlocked || (att?.lunch_minutes || 0) > 0}
-                    onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'lunch' }), `Lunch Break Started (${data?.settings?.lunch_minutes || 30}m)`)}
-                    title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
-                  >
-                    {(att?.lunch_minutes || 0) > 0 ? 'Lunch Used ✓' : `Lunch Break (${data?.settings?.lunch_minutes || 30}m)`}
-                  </button>
-                  <button
-                    className="btn btn-info-600 radius-8"
-                    disabled={busy || !breaksUnlocked || (att?.power1_minutes || 0) > 0}
-                    onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power1' }), `Power Break 1 Started (${data?.settings?.power1_minutes || 15}m)`)}
-                    title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
-                  >
-                    {(att?.power1_minutes || 0) > 0 ? 'Power 1 Used ✓' : `Power Break 1 (${data?.settings?.power1_minutes || 15}m)`}
-                  </button>
-                  <button
-                    className="btn btn-info-600 radius-8"
-                    disabled={busy || !breaksUnlocked || (att?.power2_minutes || 0) > 0}
-                    onClick={() => doAction(() => api.post('/attendance/break', { break_type: 'power2' }), `Power Break 2 Started (${data?.settings?.power2_minutes || 15}m)`)}
-                    title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
-                  >
-                    {(att?.power2_minutes || 0) > 0 ? 'Power 2 Used ✓' : `Power Break 2 (${data?.settings?.power2_minutes || 15}m)`}
-                  </button>
+                  {lunchAllowed && (
+                    <button
+                      className="btn btn-warning-600 radius-8"
+                      disabled={busy || !breaksUnlocked || lunchUsed}
+                      onClick={() => handleBreakStart('lunch', `Lunch Break Started (${fmtDur(lunchAvailSec)})`)}
+                      title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
+                    >
+                      {lunchUsed ? `Lunch (${fmtDur(slots.lunch?.used_seconds || 0, att?.lunch_minutes)}) ✓` : `Lunch Break (${fmtDur(lunchAvailSec)})`}
+                    </button>
+                  )}
+                  {power1Allowed && (
+                    <button
+                      className="btn btn-info-600 radius-8"
+                      disabled={busy || !breaksUnlocked || power1Used}
+                      onClick={() => handleBreakStart('power1', `Power Break 1 Started (${fmtDur(p1AvailSec)})`)}
+                      title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
+                    >
+                      {power1Used ? `Power 1 (${fmtDur(slots.power1?.used_seconds || 0, att?.power1_minutes)}) ✓` : `Power Break 1 (${fmtDur(p1AvailSec)})`}
+                    </button>
+                  )}
+                  {power2Allowed && (
+                    <button
+                      className="btn btn-info-600 radius-8"
+                      disabled={busy || !breaksUnlocked || power2Used}
+                      onClick={() => handleBreakStart('power2', `Power Break 2 Started (${fmtDur(p2AvailSec)})`)}
+                      title={!breaksUnlocked ? data?.break_unlock_reason || 'Breaks locked' : ''}
+                    >
+                      {power2Used ? `Power 2 (${fmtDur(slots.power2?.used_seconds || 0, att?.power2_minutes)}) ✓` : `Power Break 2 (${fmtDur(p2AvailSec)})`}
+                    </button>
+                  )}
+                  {halfDayMode && (
+                    <span className="badge bg-info-focus text-info-main px-10 py-6">
+                      Half-Day Allowed: {(data?.break_summary?.allowed_breaks || []).map((b) => (b === 'lunch' ? 'Lunch' : b === 'power1' ? 'Power 1' : 'Power 2')).join(', ')} (not deducted)
+                    </span>
+                  )}
                 </>
               )}
             </>
@@ -241,9 +307,9 @@ export default function AttendanceBar({ onUpdated }) {
               className="btn btn-primary-600 radius-8"
               disabled={busy || !otUnlocked}
               onClick={() => doAction(() => api.post('/attendance/ot-in'), 'OT Started!')}
-              title={!otUnlocked && data?.ot_unlock_at ? `Unlocks at ${new Date(data.ot_unlock_at).toLocaleTimeString()}` : ''}
+              title={!otUnlocked && data?.ot_unlock_at ? `Unlocks at ${new Date(data.ot_unlock_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}` : ''}
             >
-              OT IN {!otUnlocked && data?.ot_unlock_at ? `(Unlocks ${new Date(data.ot_unlock_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}
+              OT IN {!otUnlocked && data?.ot_unlock_at ? `(Unlocks ${new Date(data.ot_unlock_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })})` : ''}
             </button>
           )}
 

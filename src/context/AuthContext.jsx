@@ -62,8 +62,16 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const hasPermission = (key, allowManager = false) => {
+    const role = Number(user?.user_type)
+    if (role === ROLES.MASTER_ADMIN) return true
+    if (allowManager && role === ROLES.MANAGER) return true
+    if (role === ROLES.HR) return Boolean(user?.hr_permissions?.[key])
+    return false
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser, hasPermission }}>
       {children}
     </AuthContext.Provider>
   )

@@ -17,11 +17,11 @@ export default function Login() {
     setError('')
     setSubmitting(true)
     try {
-      await login(username, password)
+      await login(username.trim(), password)
       toast.success('Welcome back!')
-      navigate('/')
+      navigate('/', { replace: true })
     } catch (err) {
-      setError(err.response?.data?.detail || 'Invalid username or password!')
+      setError(err.userMessage || err.message || 'Invalid login credentials or password.')
     } finally {
       setSubmitting(false)
     }
@@ -45,11 +45,10 @@ export default function Login() {
           <div>
             <div className="mb-24 max-w-290-px">
               <img
-                src="/assets/images/1logo.png"
+                src="/assets/images/nerditia-logo.png"
                 alt="Nerditia"
-                width="150"
-                style={{ filter: 'invert(1)', objectFit: 'contain' }}
-                onError={(e) => { e.target.onerror = null; e.target.src = '/uploads/logos/logo.png' }}
+                width="160"
+                style={{ objectFit: 'contain' }}
               />
             </div>
             <h4 className="mb-12">Sign In to your Account</h4>
@@ -68,7 +67,7 @@ export default function Login() {
               <input
                 type="text"
                 className="form-control h-56-px bg-neutral-50 radius-12"
-                placeholder="Username"
+                placeholder="Username, Employee ID, or Email"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required

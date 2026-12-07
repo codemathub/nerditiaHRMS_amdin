@@ -1,27 +1,34 @@
 import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../api/client'
+import { useAutoRefresh } from '../context/SyncContext'
 import PageHeader from '../components/common/PageHeader'
 import LocationBadge from '../components/common/LocationBadge'
-import StatusBadge from '../components/common/StatusBadge'
 import { LoadingState, EmptyState } from '../components/common/LoadingState'
+import { AttendanceStatusCell, formatDurationText } from '../components/common/LeaveAttendanceCell'
+import { getLocalMonthString } from '../utils/date'
+import { exportToExcel, exportToPdf } from '../utils/exportReports'
 
 export default function AdminReport() {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [month, setMonth] = useState(() => getLocalMonthString())
   const [search, setSearch] = useState('')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [selectedEmp, setSelectedEmp] = useState(null)
 
-  const load = async (m) => {
-    setLoading(true)
+  const load = async (m, silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const res = await api.get(`/reports/admin-report?month=${m}`)
       setData(res.data)
+      if (selectedEmp) {
+        const updated = (res.data?.employees || []).find((e) => e.employee_id === selectedEmp.employee_id)
+        if (updated) setSelectedEmp(updated)
+      }
     } catch {
-      toast.error('Failed to load company salary report')
+      if (!silent) toast.error('Failed to load company salary report')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -29,9 +36,80 @@ export default function AdminReport() {
     load(month)
   }, [month])
 
+  useAutoRefresh(['reports', 'attendance', 'leaves', 'missed_punch', 'holidays', 'settings', 'users'], () => load(month, true))
+
   const filtered = (data?.employees || []).filter((e) =>
     `${e.user_name} ${e.employee_id} ${e.designation || ''}`.toLowerCase().includes(search.toLowerCase())
   )
+
+  const buildPayrollExport = () => {
+    const headers = [
+      'Employee ID',
+      'Name',
+      'Designation',
+      'Base Salary',
+      'Per Day',
+      'Per Hour',
+      'Present',
+      'Week Off',
+      'Holiday',
+      'Paid Leave',
+      'Unpaid Leave',
+      'Absent',
+      'Worked (h)',
+      'OT (h)',
+      'Payable Hrs',
+      'Net Salary',
+    ]
+    const rows = filtered.map((e) => [
+      e.employee_id,
+      e.user_name,
+      e.designation || '-',
+      e.monthly_salary,
+      e.per_day_salary,
+      e.per_hour_salary,
+      e.present_days,
+      e.week_off_days || 0,
+      e.holiday_days || 0,
+      e.paid_leave_days,
+      e.unpaid_leave_days || 0,
+      e.absent_days,
+      e.total_worked,
+      e.total_ot,
+      e.total_payable_hours,
+      e.total_salary,
+    ])
+    return { headers, rows }
+  }
+
+  const handleExportExcel = () => {
+    if (!filtered.length) {
+      toast.error('No payroll rows to export')
+      return
+    }
+    const { headers, rows } = buildPayrollExport()
+    exportToExcel({
+      fileName: `payroll_report_${month}`,
+      sheetName: `Payroll ${month}`,
+      headers,
+      rows,
+    })
+  }
+
+  const handleExportPdf = () => {
+    if (!filtered.length) {
+      toast.error('No payroll rows to export')
+      return
+    }
+    const { headers, rows } = buildPayrollExport()
+    exportToPdf({
+      fileName: `payroll_report_${month}`,
+      title: 'Monthly Payroll & Salary Report',
+      subtitle: `Month: ${month} | Employees: ${filtered.length} | Grand Total: Rs. ${(data?.grand_total_salary || 0).toLocaleString('en-IN')}`,
+      headers,
+      rows,
+    })
+  }
 
   return (
     <div>
@@ -48,6 +126,12 @@ export default function AdminReport() {
               onChange={(e) => setSearch(e.target.value)}
             />
             <input type="month" className="form-control w-auto" value={month} onChange={(e) => setMonth(e.target.value)} />
+            <button type="button" className="btn btn-sm btn-outline-success" onClick={handleExportExcel}>
+              Export Excel
+            </button>
+            <button type="button" className="btn btn-sm btn-outline-danger" onClick={handleExportPdf}>
+              Export PDF
+            </button>
           </div>
         }
       />
@@ -56,6 +140,11 @@ export default function AdminReport() {
         <LoadingState text="Generating monthly payroll..." />
       ) : data ? (
         <>
+          <div className="alert alert-info py-10 px-16 mb-16 text-sm d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>
+              <strong>Payroll Formula:</strong> {data.shift_hours}h Shift ({data.target_productive_hours}h Productive + {data.company_break_hours}h Paid Break) &bull; Hourly Rate = Monthly Salary / 30 / {data.target_productive_hours}h &bull; OT starts after +{data.ot_buffer_hours}h Buffer ({(data.shift_hours || 0) + (data.ot_buffer_hours || 0)}h total stay)
+            </span>
+          </div>
           <div className="row g-3 mb-24">
             <div className="col-sm-6 col-md-4">
               <div className="card p-16 h-100">
@@ -90,9 +179,13 @@ export default function AdminReport() {
                       <th>Employee</th>
                       <th>Designation</th>
                       <th>Base Salary</th>
+                      <th>Per Day</th>
                       <th>Per Hour</th>
                       <th>Present</th>
+                      <th>Week Off</th>
+                      <th>Holiday</th>
                       <th>Paid Leave</th>
+                      <th>Unpaid Leave</th>
                       <th>Absent</th>
                       <th>Worked</th>
                       <th>OT</th>
@@ -111,9 +204,13 @@ export default function AdminReport() {
                         </td>
                         <td>{e.designation || '-'}</td>
                         <td>₹{e.monthly_salary.toLocaleString('en-IN')}</td>
+                        <td>₹{e.per_day_salary}</td>
                         <td>₹{e.per_hour_salary}</td>
                         <td>{e.present_days}</td>
+                        <td>{e.week_off_days || 0}</td>
+                        <td>{e.holiday_days || 0}</td>
                         <td>{e.paid_leave_days}</td>
+                        <td>{e.unpaid_leave_days || 0}</td>
                         <td>{e.absent_days}</td>
                         <td>{e.total_worked}h</td>
                         <td>{e.total_ot}h</td>
@@ -152,6 +249,7 @@ export default function AdminReport() {
                           <th>IN Location</th>
                           <th>OUT</th>
                           <th>OUT Location</th>
+                          <th>Breaks</th>
                           <th>Worked</th>
                           <th>OT</th>
                           <th>Payable</th>
@@ -166,21 +264,28 @@ export default function AdminReport() {
                             <td>{d.in_time ? <LocationBadge location={d.in_location} /> : '-'}</td>
                             <td>{d.out_time || '-'}</td>
                             <td>{d.out_time ? <LocationBadge location={d.out_location} /> : '-'}</td>
+                            <td>{formatDurationText(d.breaks_seconds, d.breaks_minutes)}</td>
                             <td>{d.worked}h</td>
                             <td>{d.ot_hours}h</td>
                             <td>{d.payable_hours}h</td>
                             <td>
-                              {d.is_holiday ? (
-                                <StatusBadge status="holiday" label={d.holiday_title} />
-                              ) : d.is_paid_leave ? (
-                                <StatusBadge status="paid_leave" label="Paid Leave" />
-                              ) : d.is_absent ? (
-                                <StatusBadge status="absent" />
-                              ) : d.in_time ? (
-                                <StatusBadge status="present" />
-                              ) : (
-                                '-'
-                              )}
+                              <div className="d-flex flex-wrap align-items-center gap-1">
+                                <AttendanceStatusCell day={d} />
+                                {d.missed_punch_warning_no > 0 && (
+                                  <span
+                                    className={`badge px-6 py-3 radius-6 text-xs ${
+                                      d.missed_punch_warning_no > 3 ? 'bg-danger-600 text-white' : 'bg-warning-focus text-warning-main border'
+                                    }`}
+                                  >
+                                    Warn {d.missed_punch_warning_no}
+                                  </span>
+                                )}
+                                {d.penalty_hours > 0 && (
+                                  <span className="badge bg-danger-focus text-danger-main border px-6 py-3 radius-6 text-xs">
+                                    -{d.penalty_hours}h
+                                  </span>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}

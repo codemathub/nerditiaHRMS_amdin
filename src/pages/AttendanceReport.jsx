@@ -1,25 +1,27 @@
 import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../api/client'
+import { useAutoRefresh } from '../context/SyncContext'
 import PageHeader from '../components/common/PageHeader'
 import LocationBadge from '../components/common/LocationBadge'
-import StatusBadge from '../components/common/StatusBadge'
 import { LoadingState } from '../components/common/LoadingState'
+import { AttendanceStatusCell, formatDurationText } from '../components/common/LeaveAttendanceCell'
+import { getLocalMonthString } from '../utils/date'
 
 export default function AttendanceReport() {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [month, setMonth] = useState(() => getLocalMonthString())
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  const loadReport = async (m) => {
-    setLoading(true)
+  const loadReport = async (m, silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const res = await api.get(`/reports/my-attendance?month=${m}`)
       setReport(res.data)
     } catch {
-      toast.error('Failed to load attendance report')
+      if (!silent) toast.error('Failed to load attendance report')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -27,18 +29,36 @@ export default function AttendanceReport() {
     loadReport(month)
   }, [month])
 
+  useAutoRefresh(['reports', 'attendance', 'leaves', 'missed_punch', 'holidays', 'settings'], () => loadReport(month, true))
+
   return (
     <div>
       <PageHeader
         title="My Attendance & Salary Report"
         breadcrumb="Attendance Report"
         actions={
-          <input
-            type="month"
-            className="form-control w-auto"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-          />
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            {report && (
+              <span
+                className={`badge px-12 py-8 radius-8 fw-bold ${
+                  (report.missed_punch_warnings_count || 0) >= 3
+                    ? 'bg-danger-600 text-white'
+                    : (report.missed_punch_warnings_count || 0) > 0
+                    ? 'bg-warning-focus text-warning-main border border-warning-200'
+                    : 'bg-neutral-100 text-secondary-light border'
+                }`}
+                title="Missed Punch-Out Warnings this month"
+              >
+                {report.missed_punch_warnings_count || 0} Warnings
+              </span>
+            )}
+            <input
+              type="month"
+              className="form-control w-auto"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+            />
+          </div>
         }
       />
 
@@ -46,14 +66,21 @@ export default function AttendanceReport() {
         <LoadingState text="Calculating attendance & salary..." />
       ) : report ? (
         <>
-          <div className="row g-3 mb-24">
-            <div className="col-sm-6 col-md-3">
+          <div className="row g-3 mb-16">
+            <div className="col-sm-6 col-md-2">
+              <div className="card p-16 h-100">
+                <span className="text-secondary-light text-sm">1 Day Rate</span>
+                <h5 className="mb-0 mt-4">₹{report.per_day_salary}</h5>
+                <small className="text-secondary-light">₹{report.per_hour_salary}/hr ({report.target_productive_hours}h base)</small>
+              </div>
+            </div>
+            <div className="col-sm-6 col-md-2">
               <div className="card p-16 h-100">
                 <span className="text-secondary-light text-sm">Total Worked</span>
                 <h5 className="mb-0 mt-4">{report.total_worked} hrs</h5>
               </div>
             </div>
-            <div className="col-sm-6 col-md-3">
+            <div className="col-sm-6 col-md-2">
               <div className="card p-16 h-100">
                 <span className="text-secondary-light text-sm">Total OT</span>
                 <h5 className="mb-0 mt-4">{report.total_ot} hrs</h5>
@@ -71,6 +98,27 @@ export default function AttendanceReport() {
                 <h5 className="mb-0 mt-4 text-success-main">₹{report.total_salary.toLocaleString('en-IN')}</h5>
               </div>
             </div>
+          </div>
+
+          <div className="d-flex flex-wrap gap-2 mb-20">
+            <span className="badge bg-success-focus text-success-main px-12 py-6 radius-8">
+              Present: {report.present_days || 0}
+            </span>
+            <span className="badge bg-primary-light text-primary-600 px-12 py-6 radius-8">
+              Week Off (Paid): {report.week_off_days || 0}
+            </span>
+            <span className="badge bg-info-focus text-info-main px-12 py-6 radius-8">
+              Holiday (Paid): {report.holiday_days || 0}
+            </span>
+            <span className="badge bg-warning-focus text-warning-main px-12 py-6 radius-8">
+              Paid Leave: {report.paid_leave_days || 0}
+            </span>
+            <span className="badge bg-neutral-200 text-secondary-light px-12 py-6 radius-8">
+              Unpaid Leave: {report.unpaid_leave_days || 0}
+            </span>
+            <span className="badge bg-danger-focus text-danger-main px-12 py-6 radius-8">
+              Absent: {report.absent_days || 0}
+            </span>
           </div>
 
           <div className="card radius-12">
@@ -100,22 +148,28 @@ export default function AttendanceReport() {
                       <td>{d.in_time ? <LocationBadge location={d.in_location} /> : '-'}</td>
                       <td className="text-nowrap">{d.out_time || '-'}</td>
                       <td>{d.out_time ? <LocationBadge location={d.out_location} /> : '-'}</td>
-                      <td>{d.breaks_minutes}m</td>
+                      <td>{formatDurationText(d.breaks_seconds, d.breaks_minutes)}</td>
                       <td>{d.worked}h</td>
                       <td>{d.ot_hours}h</td>
                       <td className="fw-semibold">{d.payable_hours}h</td>
                       <td>
-                        {d.is_holiday ? (
-                          <StatusBadge status="holiday" label={`Holiday (${d.holiday_title})`} />
-                        ) : d.is_paid_leave ? (
-                          <StatusBadge status="paid_leave" label={`Paid Leave (${d.leave_duration})`} />
-                        ) : d.is_absent ? (
-                          <StatusBadge status="absent" />
-                        ) : d.in_time ? (
-                          <StatusBadge status="present" />
-                        ) : (
-                          <span className="text-secondary-light">-</span>
-                        )}
+                        <div className="d-flex flex-wrap align-items-center gap-1">
+                          <AttendanceStatusCell day={d} />
+                          {d.missed_punch_warning_no > 0 && (
+                            <span
+                              className={`badge px-6 py-3 radius-6 text-xs ${
+                                d.missed_punch_warning_no > 3 ? 'bg-danger-600 text-white' : 'bg-warning-focus text-warning-main border'
+                              }`}
+                            >
+                              Warn {d.missed_punch_warning_no}
+                            </span>
+                          )}
+                          {d.penalty_hours > 0 && (
+                            <span className="badge bg-danger-focus text-danger-main border px-6 py-3 radius-6 text-xs">
+                              -{d.penalty_hours}h
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -1,11 +1,17 @@
 import React, { useState } from 'react'
-import { NavLink, Link, useLocation } from 'react-router-dom'
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, ROLES, ROLE_LABELS } from '../../context/AuthContext'
 import './sidebar.css'
 
 export default function Sidebar({ isOpen, onClose, isCollapsed }) {
-  const { user, logout } = useAuth()
+  const { user, logout, hasPermission } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   // Track dropdown open states; auto-open if current path matches children
   const [openMenus, setOpenMenus] = useState({
@@ -21,13 +27,14 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
   const role = user.user_type
 
   const toggleMenu = (key) => {
+    if (isCollapsed) return
     setOpenMenus((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
-  const isMasterAdmin = role === ROLES.MASTER_ADMIN
-  const isManager = role === ROLES.MANAGER
-  const isHR = role === ROLES.HR
-  const isEmployee = role !== ROLES.MASTER_ADMIN
+  const isMasterAdmin = Number(role) === ROLES.MASTER_ADMIN
+  const isManager = Number(role) === ROLES.MANAGER
+  const isHR = Number(role) === ROLES.HR
+  const isEmployee = Number(role) !== ROLES.MASTER_ADMIN
 
   // Generate initials for avatar
   const getInitials = (name) => {
@@ -50,26 +57,15 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
       <div className="sidebar-header">
         <Link to="/" className="brand-link">
           <img
-            src="/uploads/logos/logo.png"
+            src="/assets/images/nerditia-logo.png"
             alt="Nerditia"
-            className="brand-logo-img light-logo"
-            style={{ filter: 'invert(1)', maxHeight: 32 }}
-            onError={(e) => {
-              e.target.onerror = null
-              e.target.src = '/assets/images/1logo.png'
-            }}
+            className="brand-logo-img logo-for-light"
           />
           <img
-            src="/uploads/logos/logo.png"
+            src="/assets/images/1logo.png"
             alt="Nerditia"
-            className="brand-logo-img dark-logo"
-            style={{ filter: 'none', maxHeight: 32 }}
-            onError={(e) => {
-              e.target.onerror = null
-              e.target.src = '/assets/images/logo-light.png'
-            }}
+            className="brand-logo-img logo-for-dark"
           />
-          <span className="brand-badge">HRMS</span>
         </Link>
 
         {/* Mobile Close Button */}
@@ -81,15 +77,6 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
         >
           <iconify-icon icon="radix-icons:cross-2" style={{ fontSize: 16 }}></iconify-icon>
         </button>
-      </div>
-
-      {/* Workspace Status Strip */}
-      <div className="workspace-strip">
-        <div className="workspace-title">
-          <span className="workspace-live-dot" />
-          <span>Nerditia HQ</span>
-        </div>
-        <span className="workspace-role-pill">{isMasterAdmin ? 'Admin' : isHR ? 'HR' : 'Member'}</span>
       </div>
 
       {/* Scrollable Navigation Menu */}
@@ -140,7 +127,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
 
             <ul
               className="sidebar-submenu"
-              style={{ display: openMenus.attendance ? 'block' : 'none' }}
+              style={{ display: !isCollapsed && openMenus.attendance ? 'block' : 'none' }}
             >
               {isEmployee && (
                 <li>
@@ -150,39 +137,55 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
                   </NavLink>
                 </li>
               )}
-              {isMasterAdmin && (
-                <>
-                  <li>
-                    <NavLink to="/admin/attendance">
-                      <span className="sub-dot dot-warning"></span>
-                      <span>Manage Attendance</span>
-                    </NavLink>
-                  </li>
-                  <li>
-                    <NavLink to="/admin/report">
-                      <span className="sub-dot dot-success"></span>
-                      <span>Salary Report</span>
-                    </NavLink>
-                  </li>
-                </>
+              {hasPermission('view_other_attendance') && (
+                <li>
+                  <NavLink to="/admin/attendance">
+                    <span className="sub-dot dot-warning"></span>
+                    <span>Manage Attendance</span>
+                  </NavLink>
+                </li>
               )}
-              {(isMasterAdmin || isHR) && (
-                <>
-                  <li>
-                    <NavLink to="/leave-requests">
-                      <span className="sub-dot dot-info"></span>
-                      <span>Leave Requests</span>
-                    </NavLink>
-                  </li>
-                  <li>
-                    <NavLink to="/holidays">
-                      <span className="sub-dot dot-danger"></span>
-                      <span>Holiday &amp; Paid Leave</span>
-                    </NavLink>
-                  </li>
-                </>
+              {hasPermission('view_salary_report') && (
+                <li>
+                  <NavLink to="/admin/report">
+                    <span className="sub-dot dot-success"></span>
+                    <span>Salary Report</span>
+                  </NavLink>
+                </li>
               )}
-              {(isMasterAdmin || isManager || isHR) && (
+              {hasPermission('view_hr_performance') && (
+                <li>
+                  <NavLink to="/hr/performance">
+                    <span className="sub-dot dot-primary"></span>
+                    <span>Performance Check</span>
+                  </NavLink>
+                </li>
+              )}
+              {hasPermission('manage_leaves') && (
+                <li>
+                  <NavLink to="/leave-requests">
+                    <span className="sub-dot dot-info"></span>
+                    <span>Leave Requests</span>
+                  </NavLink>
+                </li>
+              )}
+              {hasPermission('manage_missed_punch') && (
+                <li>
+                  <NavLink to="/missed-punch-queue">
+                    <span className="sub-dot dot-warning"></span>
+                    <span>Missed Punch Queue</span>
+                  </NavLink>
+                </li>
+              )}
+              {hasPermission('manage_leaves') && (
+                <li>
+                  <NavLink to="/holidays">
+                    <span className="sub-dot dot-danger"></span>
+                    <span>Holiday &amp; Paid Leave</span>
+                  </NavLink>
+                </li>
+              )}
+              {hasPermission('view_break_queue', true) && (
                 <li>
                   <NavLink to="/break-queue">
                     <span className="sub-dot dot-purple"></span>
@@ -191,18 +194,41 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
                 </li>
               )}
               {isEmployee && (
-                <li>
-                  <NavLink to="/my-break-queue">
-                    <span className="sub-dot dot-primary"></span>
-                    <span>My Break Log</span>
-                  </NavLink>
-                </li>
+                <>
+                  <li>
+                    <NavLink to="/my-break-queue">
+                      <span className="sub-dot dot-primary"></span>
+                      <span>My Break Log</span>
+                    </NavLink>
+                  </li>
+                  <li>
+                    <NavLink to="/my-missed-punches">
+                      <span className="sub-dot dot-warning"></span>
+                      <span>Missed Punch Requests</span>
+                    </NavLink>
+                  </li>
+                </>
               )}
             </ul>
           </li>
 
-          {/* Users & Teams (Admin/Manager/HR) */}
-          {(isMasterAdmin || isManager || isHR) && (
+          {/* Discipline & Performance Check (Master Admin & Authorized HR) */}
+          {hasPermission('view_hr_performance') && (
+            <li>
+              <NavLink
+                to="/hr/performance"
+                className={({ isActive }) => (isActive ? 'active-page' : '')}
+              >
+                <div className="nav-icon-box">
+                  <iconify-icon icon="solar:chart-square-outline"></iconify-icon>
+                </div>
+                <span className="nav-item-label">Performance Check</span>
+              </NavLink>
+            </li>
+          )}
+
+          {/* Users & Teams (Admin/Manager/Authorized HR) */}
+          {(isMasterAdmin || isManager || hasPermission('manage_users') || hasPermission('view_employee_salary_fields') || hasPermission('manage_user_policies')) && (
             <li className={`dropdown ${openMenus.users ? 'open' : ''}`}>
               <button
                 type="button"
@@ -221,7 +247,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
 
               <ul
                 className="sidebar-submenu"
-                style={{ display: openMenus.users ? 'block' : 'none' }}
+                style={{ display: !isCollapsed && openMenus.users ? 'block' : 'none' }}
               >
                 <li>
                   <NavLink to="/users">
@@ -229,24 +255,28 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
                     <span>Users List</span>
                   </NavLink>
                 </li>
-                <li>
-                  <NavLink to="/users/add">
-                    <span className="sub-dot dot-info"></span>
-                    <span>Add User</span>
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/departments">
-                    <span className="sub-dot dot-success"></span>
-                    <span>Departments &amp; Titles</span>
-                  </NavLink>
-                </li>
+                {hasPermission('manage_users', true) && (
+                  <>
+                    <li>
+                      <NavLink to="/users/add">
+                        <span className="sub-dot dot-info"></span>
+                        <span>Add User</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/departments">
+                        <span className="sub-dot dot-success"></span>
+                        <span>Departments &amp; Titles</span>
+                      </NavLink>
+                    </li>
+                  </>
+                )}
               </ul>
             </li>
           )}
 
-          {/* Office Settings (Master Admin) */}
-          {isMasterAdmin && (
+          {/* Office Settings (Master Admin & optionally enabled HR) */}
+          {hasPermission('access_office_settings') && (
             <li>
               <NavLink
                 to="/admin/settings"
@@ -258,6 +288,34 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
                 <span className="nav-item-label">Office Settings</span>
               </NavLink>
             </li>
+          )}
+
+          {/* HR Permissions & Access Control (Master Admin Only) */}
+          {isMasterAdmin && (
+            <>
+              <li>
+                <NavLink
+                  to="/admin/hr-permissions"
+                  className={({ isActive }) => (isActive ? 'active-page' : '')}
+                >
+                  <div className="nav-icon-box">
+                    <iconify-icon icon="solar:shield-user-outline"></iconify-icon>
+                  </div>
+                  <span className="nav-item-label">HR Permissions</span>
+                </NavLink>
+              </li>
+              <li>
+                <NavLink
+                  to="/admin/audit-logs"
+                  className={({ isActive }) => (isActive ? 'active-page' : '')}
+                >
+                  <div className="nav-icon-box">
+                    <iconify-icon icon="solar:history-outline"></iconify-icon>
+                  </div>
+                  <span className="nav-item-label">Activity Log</span>
+                </NavLink>
+              </li>
+            </>
           )}
 
           {/* Tasks */}
@@ -279,9 +337,9 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
 
             <ul
               className="sidebar-submenu"
-              style={{ display: openMenus.tasks ? 'block' : 'none' }}
+              style={{ display: !isCollapsed && openMenus.tasks ? 'block' : 'none' }}
             >
-              {(isMasterAdmin || isManager) && (
+              {hasPermission('manage_tasks', true) && (
                 <>
                   <li>
                     <NavLink to="/tasks">
@@ -327,7 +385,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
 
             <ul
               className="sidebar-submenu"
-              style={{ display: openMenus.eod ? 'block' : 'none' }}
+              style={{ display: !isCollapsed && openMenus.eod ? 'block' : 'none' }}
             >
               {isEmployee && (
                 <>
@@ -345,7 +403,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
                   </li>
                 </>
               )}
-              {(isMasterAdmin || isHR || isManager) && (
+              {hasPermission('view_eod_reports', true) && (
                 <li>
                   <NavLink to="/eod/list">
                     <span className="sub-dot dot-success"></span>
@@ -375,9 +433,9 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
 
             <ul
               className="sidebar-submenu"
-              style={{ display: openMenus.pettyCash ? 'block' : 'none' }}
+              style={{ display: !isCollapsed && openMenus.pettyCash ? 'block' : 'none' }}
             >
-              {(isMasterAdmin || isHR) && (
+              {hasPermission('manage_petty_cash') && (
                 <>
                   <li>
                     <NavLink to="/petty-cash/add">
@@ -432,7 +490,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
 
               <ul
                 className="sidebar-submenu"
-                style={{ display: openMenus.graphics ? 'block' : 'none' }}
+                style={{ display: !isCollapsed && openMenus.graphics ? 'block' : 'none' }}
               >
                 {(isMasterAdmin || role === ROLES.GRAPHIC_EXEC) && (
                   <li>
@@ -502,7 +560,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }) {
         <button
           type="button"
           className="sidebar-logout-btn"
-          onClick={logout}
+          onClick={handleLogout}
           title="Sign Out"
           aria-label="Sign Out"
         >

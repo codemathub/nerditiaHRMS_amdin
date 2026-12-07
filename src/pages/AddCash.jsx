@@ -2,15 +2,17 @@ import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../api/client'
 import { ROLES, useAuth } from '../context/AuthContext'
+import { getLocalDateString } from '../utils/date'
 
 export default function AddCash() {
   const { user } = useAuth()
   const [users, setUsers] = useState([])
   const [tab, setTab] = useState('expense')
-  const [exp, setExp] = useState({ user_id: '', item_name: '', amount: '', purchase_date: new Date().toISOString().slice(0, 10) })
+  const [exp, setExp] = useState({ user_id: '', item_name: '', amount: '', purchase_date: getLocalDateString() })
   const [bill, setBill] = useState(null)
   const [dep, setDep] = useState({ user_id: '', amount: '', notes: '' })
-  const [ownerExp, setOwnerExp] = useState({ item_name: '', amount: '', expense_date: new Date().toISOString().slice(0, 10), payment_mode: 'petty_cash', status: 'paid' })
+  const [ownerExp, setOwnerExp] = useState({ item_name: '', amount: '', expense_date: getLocalDateString(), payment_mode: 'petty_cash', status: 'paid' })
+  const [ownerBill, setOwnerBill] = useState(null)
 
   useEffect(() => {
     api.get('/users?status=1').then((res) => {
@@ -47,9 +49,11 @@ export default function AddCash() {
     e.preventDefault()
     const fd = new FormData()
     Object.entries(ownerExp).forEach(([k, v]) => fd.append(k, v))
+    if (ownerBill) fd.append('bill', ownerBill)
     await api.post('/owner-expenses', fd)
     toast.success('Owner expense saved')
     setOwnerExp({ ...ownerExp, item_name: '', amount: '' })
+    setOwnerBill(null)
   }
 
   return (
@@ -103,6 +107,10 @@ export default function AddCash() {
                 <option value="petty_cash">Petty Cash</option>
                 <option value="direct_paid_by_sir">Direct Paid</option>
               </select>
+            </div>
+            <div className="col-md-4">
+              <label className="form-label">Bill Proof (Optional)</label>
+              <input type="file" accept="image/*,.pdf,.doc,.docx" className="form-control" onChange={(e) => setOwnerBill(e.target.files?.[0] || null)} />
             </div>
             <div className="col-12"><button type="submit" className="btn btn-primary-600">Save Owner Expense</button></div>
           </form>

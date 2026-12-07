@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../api/client'
 import { ROLES, useAuth } from '../context/AuthContext'
+import { useAutoRefresh } from '../context/SyncContext'
 import PageHeader from '../components/common/PageHeader'
 import StatusBadge from '../components/common/StatusBadge'
 import { LoadingState, EmptyState } from '../components/common/LoadingState'
@@ -12,17 +13,18 @@ export default function GraphicList() {
   const [filter, setFilter] = useState('')
   const [loading, setLoading] = useState(true)
 
-  const load = async () => {
-    setLoading(true)
+  const load = async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const res = await api.get('/graphics')
       setItems(res.data)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   useEffect(() => { load() }, [])
+  useAutoRefresh(['graphics'], () => load(true))
 
   const markUsed = async (id) => {
     await api.patch(`/graphics/${id}/mark-used`)

@@ -3,27 +3,33 @@ import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import api from '../api/client'
 import { ROLE_LABELS, ROLES, useAuth } from '../context/AuthContext'
+import { useAutoRefresh } from '../context/SyncContext'
 import PageHeader from '../components/common/PageHeader'
 import { LoadingState, EmptyState } from '../components/common/LoadingState'
 
 export default function UserList() {
-  const { user: currentUser } = useAuth()
+  const { user: currentUser, hasPermission } = useAuth()
   const [users, setUsers] = useState([])
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [loading, setLoading] = useState(true)
 
-  const load = async () => {
-    setLoading(true)
+  const canSeeSalary = hasPermission('view_employee_salary_fields')
+  const canManageUsers = hasPermission('manage_users', true)
+
+  const load = async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const res = await api.get('/users')
       setUsers(res.data)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   useEffect(() => { load() }, [])
+  useAutoRefresh(['users'], () => load(true))
 
   const toggleStatus = async (u) => {
     await api.patch(`/users/${u.user_id}/status`, { user_status: u.user_status ? 0 : 1 })
@@ -34,7 +40,8 @@ export default function UserList() {
   const filtered = users.filter((u) => {
     const matchSearch = `${u.user_name} ${u.employee_id} ${u.user_email}`.toLowerCase().includes(search.toLowerCase())
     const matchRole = !roleFilter || String(u.user_type) === roleFilter
-    return matchSearch && matchRole
+    const matchStatus = !statusFilter || String(u.user_status) === statusFilter
+    return matchSearch && matchRole && matchStatus
   })
 
   return (
@@ -57,7 +64,12 @@ export default function UserList() {
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
-            <Link to="/users/add" className="btn btn-primary-600">+ Add User</Link>
+            <select className="form-select w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All Status</option>
+              <option value="1">Active</option>
+              <option value="0">Inactive</option>
+            </select>
+            {canManageUsers && <Link to="/users/add" className="btn btn-primary-600">+ Add User</Link>}
           </div>
         }
       />
@@ -73,7 +85,7 @@ export default function UserList() {
               <table className="table bordered-table mb-0">
                 <thead>
                   <tr>
-                    <th>Emp ID</th><th>Name</th><th>Email</th><th>Role</th><th>Salary</th><th>Status</th><th>Actions</th>
+                    <th>Emp ID</th><th>Name</th><th>Email</th><th>Role</th>{canSeeSalary && <th>Salary</th>}<th>Status</th><th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -86,10 +98,11 @@ export default function UserList() {
                       </td>
                       <td>{u.user_email}</td>
                       <td>{ROLE_LABELS[u.user_type] || u.user_type}</td>
-                      <td>₹{Number(u.salary).toLocaleString('en-IN')}</td>
+                      {canSeeSalary && <td>₹{Number(u.salary).toLocaleString('en-IN')}</td>}
                       <td>
                         <button
                           className={`btn btn-xs ${u.user_status ? 'btn-success-600' : 'btn-secondary'}`}
+                          disabled={(u.user_type === ROLES.MASTER_ADMIN && currentUser?.user_type !== ROLES.MASTER_ADMIN) || u.user_id === currentUser?.user_id}
                           onClick={() => toggleStatus(u)}
                         >
                           {u.user_status ? 'Active' : 'Inactive'}
@@ -97,7 +110,9 @@ export default function UserList() {
                       </td>
                       <td>
                         <div className="d-flex gap-2">
-                          <Link to={`/users/${u.user_id}/edit`} className="btn btn-xs btn-outline-primary">Edit</Link>
+                          {(u.user_type !== ROLES.MASTER_ADMIN || currentUser?.user_type === ROLES.MASTER_ADMIN) && (
+                            <Link to={`/users/${u.user_id}/edit`} className="btn btn-xs btn-outline-primary">Edit</Link>
+                          )}
                           {currentUser?.user_type === ROLES.MASTER_ADMIN && currentUser.user_id !== u.user_id && (
                             <Link to={`/users/${u.user_id}/delete`} className="btn btn-xs btn-outline-danger">Delete</Link>
                           )}

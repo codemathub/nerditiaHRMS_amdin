@@ -1,6 +1,7 @@
 import React from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { ROLES } from './context/AuthContext'
+import { ROLES, useAuth } from './context/AuthContext'
+import { useAutoRefresh } from './context/SyncContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import MainLayout from './components/layout/MainLayout'
 
@@ -36,12 +37,20 @@ import GraphicUpload from './pages/GraphicUpload'
 import GraphicList from './pages/GraphicList'
 import MyNotifications from './pages/MyNotifications'
 import AdminSettings from './pages/AdminSettings'
+import HRPermissions from './pages/HRPermissions'
+import AuditLogs from './pages/AuditLogs'
+import HRPerformance from './pages/HRPerformance'
 import Departments from './pages/Departments'
+import MissedPunchQueue from './pages/MissedPunchQueue'
 import NotFound from './pages/NotFound'
 
-const { MASTER_ADMIN, MANAGER, HR, GRAPHIC_EXEC, SOCIAL_EXEC } = ROLES
+const { MASTER_ADMIN, MANAGER, HR, TEAM_LEADER, EXECUTIVE, GRAPHIC_EXEC, SOCIAL_EXEC } = ROLES
+const STAFF_ONLY_ROLES = [MANAGER, HR, TEAM_LEADER, EXECUTIVE, GRAPHIC_EXEC, SOCIAL_EXEC]
 
 export default function App() {
+  const { user, refreshUser } = useAuth()
+  useAutoRefresh(['settings', 'users'], refreshUser, Boolean(user?.user_id))
+
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
@@ -54,11 +63,18 @@ export default function App() {
         }
       >
         <Route path="/" element={<Dashboard />} />
-        <Route path="/attendance-report" element={<AttendanceReport />} />
+        <Route
+          path="/attendance-report"
+          element={
+            <ProtectedRoute roles={STAFF_ONLY_ROLES}>
+              <AttendanceReport />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/admin/attendance"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="view_other_attendance">
               <AdminAttendanceManage />
             </ProtectedRoute>
           }
@@ -66,31 +82,32 @@ export default function App() {
         <Route
           path="/admin/report"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="view_salary_report">
               <AdminReport />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hr/performance"
+          element={
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="view_hr_performance">
+              <HRPerformance />
             </ProtectedRoute>
           }
         />
         <Route
           path="/leave-requests"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, HR]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="manage_leaves">
               <LeaveRequests />
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/leave-requests/:id"
-          element={
-            <ProtectedRoute roles={[MASTER_ADMIN, HR]}>
-              <ViewLeaveRequest />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/leave-requests/:id" element={<ViewLeaveRequest />} />
         <Route
           path="/holidays"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, HR]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="manage_leaves">
               <HolidayManage />
             </ProtectedRoute>
           }
@@ -98,25 +115,64 @@ export default function App() {
         <Route
           path="/break-queue"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER, HR]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER, HR]} featureKey="view_break_queue" allowManager>
               <BreakQueue />
             </ProtectedRoute>
           }
         />
-        <Route path="/my-break-queue" element={<EmpBreakQueue />} />
+        <Route
+          path="/my-break-queue"
+          element={
+            <ProtectedRoute roles={STAFF_ONLY_ROLES}>
+              <EmpBreakQueue />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/missed-punch-queue"
+          element={
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="manage_missed_punch">
+              <MissedPunchQueue mode="admin" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-missed-punches"
+          element={
+            <ProtectedRoute roles={STAFF_ONLY_ROLES}>
+              <MissedPunchQueue mode="employee" />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="/admin/settings"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="access_office_settings">
               <AdminSettings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/hr-permissions"
+          element={
+            <ProtectedRoute roles={[MASTER_ADMIN]}>
+              <HRPermissions />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/audit-logs"
+          element={
+            <ProtectedRoute roles={[MASTER_ADMIN]}>
+              <AuditLogs />
             </ProtectedRoute>
           }
         />
         <Route
           path="/departments"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, HR]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="manage_users">
               <Departments />
             </ProtectedRoute>
           }
@@ -132,7 +188,7 @@ export default function App() {
         <Route
           path="/users/add"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER, HR]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER, HR]} featureKey="manage_users" allowManager>
               <UserAdd />
             </ProtectedRoute>
           }
@@ -152,7 +208,7 @@ export default function App() {
         <Route
           path="/tasks"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER, HR]} featureKey="manage_tasks" allowManager>
               <TaskList />
             </ProtectedRoute>
           }
@@ -160,7 +216,7 @@ export default function App() {
         <Route
           path="/tasks/add"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER, HR]} featureKey="manage_tasks" allowManager>
               <TaskAdd />
             </ProtectedRoute>
           }
@@ -168,20 +224,41 @@ export default function App() {
         <Route
           path="/tasks/:id/edit"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, MANAGER, HR]} featureKey="manage_tasks" allowManager>
               <TaskEdit />
             </ProtectedRoute>
           }
         />
         <Route path="/tasks/:id" element={<TaskSingleView />} />
-        <Route path="/my-tasks" element={<MyTasks />} />
+        <Route
+          path="/my-tasks"
+          element={
+            <ProtectedRoute roles={STAFF_ONLY_ROLES}>
+              <MyTasks />
+            </ProtectedRoute>
+          }
+        />
 
-        <Route path="/eod/submit" element={<EODSubmit />} />
-        <Route path="/eod/my" element={<MyEODReports />} />
+        <Route
+          path="/eod/submit"
+          element={
+            <ProtectedRoute roles={STAFF_ONLY_ROLES}>
+              <EODSubmit />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/eod/my"
+          element={
+            <ProtectedRoute roles={STAFF_ONLY_ROLES}>
+              <MyEODReports />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/eod/list"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, HR, MANAGER]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR, MANAGER]} featureKey="view_eod_reports" allowManager>
               <EODList />
             </ProtectedRoute>
           }
@@ -190,7 +267,7 @@ export default function App() {
         <Route
           path="/petty-cash/add"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, HR]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="manage_petty_cash">
               <AddCash />
             </ProtectedRoute>
           }
@@ -198,12 +275,19 @@ export default function App() {
         <Route
           path="/petty-cash"
           element={
-            <ProtectedRoute roles={[MASTER_ADMIN, HR]}>
+            <ProtectedRoute roles={[MASTER_ADMIN, HR]} featureKey="manage_petty_cash">
               <PettyCashList />
             </ProtectedRoute>
           }
         />
-        <Route path="/petty-cash/my" element={<MyPettyCash />} />
+        <Route
+          path="/petty-cash/my"
+          element={
+            <ProtectedRoute roles={STAFF_ONLY_ROLES}>
+              <MyPettyCash />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/owner-expenses"
           element={

@@ -2,15 +2,17 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import api from '../api/client'
-import { CREATION_ROLES } from '../context/AuthContext'
+import { CREATION_ROLES, ROLES, useAuth } from '../context/AuthContext'
 import PageHeader from '../components/common/PageHeader'
 
 export default function UserAdd() {
   const navigate = useNavigate()
+  const { user: currentUser } = useAuth()
   const [departments, setDepartments] = useState([])
   const [selectedDeptId, setSelectedDeptId] = useState('')
   const [designations, setDesignations] = useState([])
   const [submitting, setSubmitting] = useState(false)
+  const [empIdManual, setEmpIdManual] = useState(false)
 
   const [form, setForm] = useState({
     employee_id: '',
@@ -32,6 +34,26 @@ export default function UserAdd() {
   useEffect(() => {
     fetchDepartments()
   }, [])
+
+  const fetchNextEmployeeId = async (deptId, joinDate, userType) => {
+    try {
+      const params = { user_type: userType || 5 }
+      if (deptId) params.department_id = Number(deptId)
+      if (joinDate) params.joining_date = joinDate
+      const res = await api.get('/users/next-employee-id', { params })
+      if (res.data?.employee_id) {
+        setForm((prev) => ({ ...prev, employee_id: res.data.employee_id }))
+      }
+    } catch {
+      // ignore preview error
+    }
+  }
+
+  useEffect(() => {
+    if (!empIdManual) {
+      fetchNextEmployeeId(form.department_id, form.joining_date, form.user_type)
+    }
+  }, [form.department_id, form.joining_date, form.user_type, empIdManual])
 
   const fetchDepartments = async () => {
     try {
@@ -70,6 +92,7 @@ export default function UserAdd() {
     try {
       await api.post('/users', {
         ...form,
+        employee_id: form.employee_id.trim() || null,
         salary: Number(form.salary),
         productive_time: Number(form.productive_time),
         user_type: Number(form.user_type),
@@ -106,13 +129,27 @@ export default function UserAdd() {
           <form onSubmit={handleSubmit} className="row g-3">
             {/* Primary Details */}
             <div className="col-md-4">
-              <label className="form-label fw-semibold">Employee ID *</label>
+              <label className="form-label fw-semibold d-flex justify-content-between align-items-center">
+                <span>Employee ID (Auto)</span>
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm p-0 text-decoration-none"
+                  onClick={() => {
+                    setEmpIdManual(false)
+                    fetchNextEmployeeId(form.department_id, form.joining_date, form.user_type)
+                  }}
+                >
+                  Auto-Generate
+                </button>
+              </label>
               <input
                 className="form-control"
-                placeholder="e.g. NDWD260201"
+                placeholder="Auto-generated (e.g. ND-HR2612-01)"
                 value={form.employee_id}
-                onChange={(e) => setForm({ ...form, employee_id: e.target.value })}
-                required
+                onChange={(e) => {
+                  setEmpIdManual(Boolean(e.target.value.trim()))
+                  setForm({ ...form, employee_id: e.target.value })
+                }}
               />
             </div>
 
@@ -180,11 +217,13 @@ export default function UserAdd() {
                 value={form.user_type}
                 onChange={(e) => setForm({ ...form, user_type: Number(e.target.value) })}
               >
-                {Object.entries(CREATION_ROLES).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(CREATION_ROLES)
+                  .filter(([val]) => Number(val) !== ROLES.MASTER_ADMIN || currentUser?.user_type === ROLES.MASTER_ADMIN)
+                  .map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
               </select>
               <small className="text-muted">Admin (full access), HR (people &amp; leaves), Employee (daily operations)</small>
             </div>

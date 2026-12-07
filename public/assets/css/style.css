@@ -13523,12 +13523,12 @@ td.fc-header-center {
   }
 }
 .sidebar-menu li.dropdown.open > a, .sidebar-menu li.dropdown.dropdown-open > a {
-  background-color: var(--brand);
-  color: #fff;
+  background-color: #F8FAFC;
+  color: #0F172A;
 }
 
 .sidebar-menu li.dropdown.open > a:hover, .sidebar-menu li.dropdown.dropdown-open > a:hover {
-  color: #fff;
+  color: #0F172A;
 }
 
 .sidebar-menu li.dropdown.open > a::after, .sidebar-menu li.dropdown.dropdown-open > a::after {
@@ -13611,8 +13611,8 @@ td.fc-header-center {
   }
 }
 .sidebar-menu .sidebar-submenu li.active-page a {
-  background-color: var(--button-secondary);
-  color: #fff;
+  background-color: #EEF2FF;
+  color: #4338CA;
 }
 
 .sidebar-menu .sidebar-submenu li a {
