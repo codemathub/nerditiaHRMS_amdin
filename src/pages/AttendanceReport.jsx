@@ -5,7 +5,7 @@ import { useAutoRefresh } from '../context/SyncContext'
 import PageHeader from '../components/common/PageHeader'
 import LocationBadge from '../components/common/LocationBadge'
 import { LoadingState } from '../components/common/LoadingState'
-import { AttendanceStatusCell, formatDurationText } from '../components/common/LeaveAttendanceCell'
+import { AttendanceStatusCell, formatDurationText, formatHoursText } from '../components/common/LeaveAttendanceCell'
 import { getLocalMonthString } from '../utils/date'
 
 export default function AttendanceReport() {
@@ -77,19 +77,19 @@ export default function AttendanceReport() {
             <div className="col-sm-6 col-md-2">
               <div className="card p-16 h-100">
                 <span className="text-secondary-light text-sm">Total Worked</span>
-                <h5 className="mb-0 mt-4">{report.total_worked} hrs</h5>
+                <h5 className="mb-0 mt-4">{formatHoursText(report.total_worked)}</h5>
               </div>
             </div>
             <div className="col-sm-6 col-md-2">
               <div className="card p-16 h-100">
                 <span className="text-secondary-light text-sm">Total OT</span>
-                <h5 className="mb-0 mt-4">{report.total_ot} hrs</h5>
+                <h5 className="mb-0 mt-4">{formatHoursText(report.total_ot)}</h5>
               </div>
             </div>
             <div className="col-sm-6 col-md-3">
               <div className="card p-16 h-100">
                 <span className="text-secondary-light text-sm">Payable Hours</span>
-                <h5 className="mb-0 mt-4">{report.total_payable_hours} hrs</h5>
+                <h5 className="mb-0 mt-4">{formatHoursText(report.total_payable_hours)}</h5>
               </div>
             </div>
             <div className="col-sm-6 col-md-3">
@@ -151,21 +151,21 @@ export default function AttendanceReport() {
                       <td>{formatDurationText(d.breaks_seconds, d.breaks_minutes)}</td>
                       <td>
                         <div className="d-flex align-items-center gap-1">
-                          <span>{d.worked}h</span>
+                          <span>{formatHoursText(d.worked)}</span>
                           {(d.break_deduction_hours || 0) > 0 && (
                             <span
                               className="badge bg-danger-focus text-danger-main border px-6 py-2 radius-6 text-xs d-inline-flex align-items-center gap-1"
-                              title={d.break_deduction_reason || `Break overage: -${d.break_deduction_hours}h deducted from productive hours`}
+                              title={d.break_deduction_reason || `Break overage: -${formatHoursText(d.break_deduction_hours)} deducted from productive hours`}
                               style={{ cursor: 'help' }}
                             >
-                              -{d.break_deduction_hours}h
+                              -{formatHoursText(d.break_deduction_hours)}
                               <iconify-icon icon="solar:info-circle-bold" className="text-sm"></iconify-icon>
                             </span>
                           )}
                         </div>
                       </td>
-                      <td>{d.ot_hours}h</td>
-                      <td className="fw-semibold">{d.payable_hours}h</td>
+                      <td>{formatHoursText(d.ot_hours)}</td>
+                      <td className="fw-semibold">{formatHoursText(d.payable_hours)}</td>
                       <td>
                         <div className="d-flex flex-wrap align-items-center gap-1">
                           <AttendanceStatusCell day={d} />
@@ -180,7 +180,7 @@ export default function AttendanceReport() {
                           )}
                           {d.penalty_hours > 0 && (
                             <span className="badge bg-danger-focus text-danger-main border px-6 py-3 radius-6 text-xs">
-                              -{d.penalty_hours}h
+                              -{formatHoursText(d.penalty_hours)}
                             </span>
                           )}
                         </div>

@@ -10,6 +10,16 @@ export function formatDurationText(sec, fallbackMin = 0) {
   return s > 0 ? `${m}m ${s}s` : `${m}m`
 }
 
+export function formatHoursText(hours) {
+  const val = Number(hours || 0)
+  if (!Number.isFinite(val) || val <= 0) return '0m'
+  const totalMin = Math.round(val * 60)
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  if (h === 0) return `${m}m`
+  return m > 0 ? `${h}h ${m}m` : `${h}h`
+}
+
 export function formatLeaveTypeLabel(leave) {
   const ltype = (leave?.leave_type || leave?.leave_duration || 'full').toLowerCase()
   const payText = leave?.is_paid || leave?.is_paid_leave ? 'Paid' : 'Unpaid'

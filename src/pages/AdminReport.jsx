@@ -5,7 +5,7 @@ import { useAutoRefresh } from '../context/SyncContext'
 import PageHeader from '../components/common/PageHeader'
 import LocationBadge from '../components/common/LocationBadge'
 import { LoadingState, EmptyState } from '../components/common/LoadingState'
-import { AttendanceStatusCell, formatDurationText } from '../components/common/LeaveAttendanceCell'
+import { AttendanceStatusCell, formatDurationText, formatHoursText } from '../components/common/LeaveAttendanceCell'
 import { getLocalMonthString } from '../utils/date'
 import { exportToExcel, exportToPdf } from '../utils/exportReports'
 
@@ -212,9 +212,9 @@ export default function AdminReport() {
                         <td>{e.paid_leave_days}</td>
                         <td>{e.unpaid_leave_days || 0}</td>
                         <td>{e.absent_days}</td>
-                        <td>{e.total_worked}h</td>
-                        <td>{e.total_ot}h</td>
-                        <td>{e.total_payable_hours}h</td>
+                        <td>{formatHoursText(e.total_worked)}</td>
+                        <td>{formatHoursText(e.total_ot)}</td>
+                        <td>{formatHoursText(e.total_payable_hours)}</td>
                         <td className="fw-bold text-success-main">₹{e.total_salary.toLocaleString('en-IN')}</td>
                         <td>
                           <button className="btn btn-xs btn-outline-primary" onClick={() => setSelectedEmp(e)}>
@@ -265,9 +265,9 @@ export default function AdminReport() {
                             <td>{d.out_time || '-'}</td>
                             <td>{d.out_time ? <LocationBadge location={d.out_location} /> : '-'}</td>
                             <td>{formatDurationText(d.breaks_seconds, d.breaks_minutes)}</td>
-                            <td>{d.worked}h</td>
-                            <td>{d.ot_hours}h</td>
-                            <td>{d.payable_hours}h</td>
+                            <td>{formatHoursText(d.worked)}</td>
+                            <td>{formatHoursText(d.ot_hours)}</td>
+                            <td>{formatHoursText(d.payable_hours)}</td>
                             <td>
                               <div className="d-flex flex-wrap align-items-center gap-1">
                                 <AttendanceStatusCell day={d} />
