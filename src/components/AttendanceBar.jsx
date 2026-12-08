@@ -35,6 +35,7 @@ export default function AttendanceBar({ onUpdated }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const actionLockRef = React.useRef(false)
   const [remainingSec, setRemainingSec] = useState(0)
   const [elapsedSec, setElapsedSec] = useState(0)
 
@@ -80,6 +81,8 @@ export default function AttendanceBar({ onUpdated }) {
   }, [data?.attendance?.in_time, data?.attendance?.out_time])
 
   const doAction = async (fn, successMsg) => {
+    if (actionLockRef.current) return
+    actionLockRef.current = true
     setBusy(true)
     try {
       await fn()
@@ -89,6 +92,7 @@ export default function AttendanceBar({ onUpdated }) {
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Action failed')
     } finally {
+      actionLockRef.current = false
       setBusy(false)
     }
   }

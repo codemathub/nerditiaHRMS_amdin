@@ -57,7 +57,9 @@ export function SyncProvider({ children }) {
       })
       if (res.data) {
         setSyncState((prev) => {
-          if (prev.seq === res.data.seq && prev.boot_id === res.data.boot_id) return prev
+          const prevDomains = JSON.stringify(prev.domains || {})
+          const nextDomains = JSON.stringify(res.data.domains || {})
+          if (prev.seq === res.data.seq && prevDomains === nextDomains) return prev
           return res.data
         })
       }
@@ -106,7 +108,9 @@ export function SyncProvider({ children }) {
           const snap = JSON.parse(evt.data)
           if (snap && snap.domains) {
             setSyncState((prev) => {
-              if (prev.seq === snap.seq && prev.boot_id === snap.boot_id) return prev
+              const prevDomains = JSON.stringify(prev.domains || {})
+              const nextDomains = JSON.stringify(snap.domains || {})
+              if (prev.seq === snap.seq && prevDomains === nextDomains) return prev
               return snap
             })
           }
@@ -185,7 +189,7 @@ export function useAutoRefresh(domains, callback, enabled = true) {
       lastServerSigRef.current = serverSig
       return
     }
-    if (serverSig !== lastServerSigRef.current || bootId !== lastBootRef.current) {
+    if (serverSig !== lastServerSigRef.current) {
       lastServerSigRef.current = serverSig
       lastBootRef.current = bootId
       cbRef.current?.()
