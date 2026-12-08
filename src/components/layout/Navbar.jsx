@@ -11,6 +11,7 @@ export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifications, setNotifications] = useState([])
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light')
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -53,9 +54,16 @@ export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
   }
 
   const handleLogout = async () => {
+    setShowLogoutConfirm(false)
     await logout()
     navigate('/login')
   }
+
+  const avatarSrc = user?.profile_image
+    ? user.profile_image.startsWith('http')
+      ? user.profile_image
+      : `/uploads/${user.profile_image.replace(/^\/?uploads\//, '')}`
+    : '/assets/images/user.png'
 
   return (
     <div className="navbar-header">
@@ -165,7 +173,7 @@ export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
                 data-bs-toggle="dropdown"
               >
                 <img
-                  src="/assets/images/user.png"
+                  src={avatarSrc}
                   alt="avatar"
                   className="w-40-px h-40-px object-fit-cover rounded-circle"
                 />
@@ -203,7 +211,7 @@ export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
                   <li>
                     <button
                       type="button"
-                      onClick={handleLogout}
+                      onClick={() => setShowLogoutConfirm(true)}
                       className="dropdown-item text-black px-0 py-8 hover-bg-transparent hover-text-danger d-flex align-items-center gap-3 w-100 border-0 bg-transparent"
                     >
                       <iconify-icon icon="lucide:power" className="icon text-xl"></iconify-icon> Log Out
@@ -215,6 +223,44 @@ export default function Navbar({ onToggleSidebar, onToggleMobileSidebar }) {
           </div>
         </div>
       </div>
+
+      {showLogoutConfirm && (
+        <div
+          className="modal show d-block"
+          style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1060 }}
+          onClick={() => setShowLogoutConfirm(false)}
+        >
+          <div className="modal-dialog modal-dialog-centered modal-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content radius-16 border-0 shadow-lg p-20 text-center">
+              <div
+                className="w-48-px h-48-px rounded-circle bg-danger-focus text-danger-main d-flex align-items-center justify-content-center mx-auto mb-12"
+              >
+                <iconify-icon icon="lucide:power" className="text-2xl"></iconify-icon>
+              </div>
+              <h6 className="fw-bold mb-6" style={{ color: '#0F172A' }}>Sign Out</h6>
+              <p className="text-secondary-light text-sm mb-20">
+                Are you sure you want to log out of Nerditia HRMS?
+              </p>
+              <div className="d-flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary flex-fill radius-8"
+                  onClick={() => setShowLogoutConfirm(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger flex-fill radius-8"
+                  onClick={handleLogout}
+                >
+                  Yes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
