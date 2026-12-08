@@ -122,7 +122,7 @@ html[data-theme="dark"] .sidebar.modern-sidebar .logo-for-dark {
 }
 
 .sidebar.modern-sidebar .workspace-title {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #334155;
   white-space: nowrap;
@@ -174,7 +174,7 @@ html[data-theme="dark"] .sidebar.modern-sidebar .logo-for-dark {
 
 /* Section Group Titles */
 .sidebar.modern-sidebar .sidebar-menu .sidebar-menu-group-title {
-  font-size: 11px !important;
+  font-size: 11.5px !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.08em !important;
@@ -214,10 +214,10 @@ html[data-theme="dark"] .sidebar.modern-sidebar .logo-for-dark {
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 8.5px 10px;
+  padding: 10px 12px;
   border-radius: 9px;
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 600;
   color: #475569;
   text-decoration: none;
   background: transparent;
@@ -341,8 +341,8 @@ html[data-theme="dark"] .sidebar.modern-sidebar .logo-for-dark {
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
-  padding: 6.5px 10px !important;
-  font-size: 13px !important;
+  padding: 8px 12px !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
   color: #64748B !important;
   border-radius: 8px !important;
@@ -355,7 +355,7 @@ html[data-theme="dark"] .sidebar.modern-sidebar .logo-for-dark {
 
 .sidebar.modern-sidebar .sidebar-submenu li a span {
   color: inherit !important;
-  font-size: 13px !important;
+  font-size: 14px !important;
   font-weight: inherit !important;
 }
 
@@ -463,7 +463,7 @@ aside.sidebar.modern-sidebar .sidebar-submenu li.active-page a .sub-dot,
 }
 
 .sidebar.modern-sidebar .sidebar-user-name {
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #0F172A;
   white-space: nowrap;
@@ -473,7 +473,7 @@ aside.sidebar.modern-sidebar .sidebar-submenu li.active-page a .sub-dot,
 }
 
 .sidebar.modern-sidebar .sidebar-user-role {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: #64748B;
   white-space: nowrap;
   overflow: hidden;
