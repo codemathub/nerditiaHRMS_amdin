@@ -8,6 +8,8 @@ export default function ViewProfile() {
   const { user, refreshUser } = useAuth()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploadingImg, setUploadingImg] = useState(false)
+  const fileInputRef = React.useRef(null)
   const [formData, setFormData] = useState({
     user_name: user?.user_name || '',
     user_email: user?.user_email || '',
@@ -15,6 +17,32 @@ export default function ViewProfile() {
   })
 
   if (!user) return null
+
+  const resolveAvatarUrl = (p) => {
+    if (!p) return ''
+    if (p.startsWith('http://') || p.startsWith('https://')) return p
+    return `/uploads/${p.replace(/^\/?uploads\//, '')}`
+  }
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingImg(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      await api.post('/auth/profile/upload-image', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      await refreshUser()
+      toast.success('Profile photo updated!')
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to upload profile photo')
+    } finally {
+      setUploadingImg(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
 
   const handleStartEdit = () => {
     setFormData({
@@ -83,12 +111,38 @@ export default function ViewProfile() {
         <div className="col-lg-4">
           <div className="card h-100 text-center p-24">
             <div className="position-relative d-inline-block mx-auto mb-16">
-              <div
-                className="w-80-px h-80-px rounded-circle bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center fw-bold fs-3 mx-auto"
-                style={{ border: '2px solid #C7D2FE' }}
+              {user.profile_image ? (
+                <img
+                  src={resolveAvatarUrl(user.profile_image)}
+                  alt={user.user_name}
+                  className="w-80-px h-80-px rounded-circle object-fit-cover mx-auto"
+                  style={{ border: '2px solid #C7D2FE' }}
+                />
+              ) : (
+                <div
+                  className="w-80-px h-80-px rounded-circle bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center fw-bold fs-3 mx-auto"
+                  style={{ border: '2px solid #C7D2FE' }}
+                >
+                  {(user.user_name || 'U').substring(0, 2).toUpperCase()}
+                </div>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="d-none"
+                onChange={handlePhotoUpload}
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-primary rounded-circle position-absolute bottom-0 end-0 d-flex align-items-center justify-content-center"
+                style={{ width: 28, height: 28, padding: 0 }}
+                title="Upload / Change Profile Photo"
+                disabled={uploadingImg}
+                onClick={() => fileInputRef.current?.click()}
               >
-                {(user.user_name || 'U').substring(0, 2).toUpperCase()}
-              </div>
+                <iconify-icon icon="solar:camera-bold" className="text-sm"></iconify-icon>
+              </button>
             </div>
             <h5 className="fw-bold mb-4" style={{ color: '#0F172A' }}>{user.user_name}</h5>
             <p className="text-secondary-light text-sm mb-12">{user.designation || 'Staff Member'}</p>

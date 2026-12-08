@@ -93,8 +93,27 @@ export default function UserList() {
                     <tr key={u.user_id}>
                       <td className="fw-medium">{u.employee_id}</td>
                       <td>
-                        <strong>{u.user_name}</strong>
-                        {u.designation && <small className="d-block text-secondary-light">{u.designation}</small>}
+                        <div className="d-flex align-items-center gap-2">
+                          {u.profile_image ? (
+                            <img
+                              src={u.profile_image.startsWith('http') ? u.profile_image : `/uploads/${u.profile_image.replace(/^\/?uploads\//, '')}`}
+                              alt={u.user_name}
+                              className="rounded-circle object-fit-cover flex-shrink-0"
+                              style={{ width: 34, height: 34, border: '1px solid #E2E8F0' }}
+                            />
+                          ) : (
+                            <div
+                              className="rounded-circle bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                              style={{ width: 34, height: 34, fontSize: 12 }}
+                            >
+                              {(u.user_name || 'U').substring(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <strong>{u.user_name}</strong>
+                            {u.designation && <small className="d-block text-secondary-light">{u.designation}</small>}
+                          </div>
+                        </div>
                       </td>
                       <td>{u.user_email}</td>
                       <td>{ROLE_LABELS[u.user_type] || u.user_type}</td>
